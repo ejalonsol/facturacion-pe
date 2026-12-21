@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { color-scheme: dark; }
+  html, body { @apply bg-fondo; }
+  body {
+    @apply text-texto antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  input, select, textarea { @apply text-base; }
+  ::selection { @apply bg-marca/30; }
+  /* Iconos del selector de fecha y similares en claro sobre fondo oscuro */
+  input::-webkit-calendar-picker-indicator { filter: invert(0.8); }
+}
+
+@layer components {
+  .campo {
+    @apply block w-full min-h-[44px] rounded-md border border-borde bg-panel-2 px-3 py-2 text-texto
+      placeholder:text-tenue/70
+      focus:border-marca focus:outline-none focus:ring-2 focus:ring-marca/30
+      disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold
+      transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca
+      focus-visible:ring-offset-2 focus-visible:ring-offset-fondo
+      disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-pri { @apply btn bg-marca text-[#04140d] hover:bg-marca-fuerte; }
+  .btn-sec { @apply btn border border-borde bg-panel-2 text-texto hover:border-tenue/50; }
+  .btn-ghost { @apply btn text-tenue hover:bg-panel-2 hover:text-texto; }
+  .tarjeta { @apply rounded-lg border border-borde bg-panel shadow-panel; }
+  .casilla { @apply h-5 w-5 rounded border-borde bg-panel-2 accent-marca; }
+}

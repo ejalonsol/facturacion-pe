@@ -1,0 +1,11 @@
+# Copia este archivo como application-local.yml y rellena los valores.
+# application-local.yml está en .gitignore: no se sube al repositorio.
+db:
+  password: CAMBIA_AQUI   # contraseña del usuario MySQL 'facturacion'
+
+app:
+  jwt:
+    secret: CAMBIA_AQUI_POR_UNA_CADENA_ALEATORIA_DE_32_O_MAS_CARACTERES
+  bootstrap:
+    admin-email: admin@local.pe
+    admin-password: CAMBIA_AQUI   # se pedirá cambiarla en el primer inicio de sesión

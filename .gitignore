@@ -1,0 +1,17 @@
+# Configuración local con contraseñas
+backend/src/main/resources/application-local.yml
+
+# Backend
+backend/target/
+*.log
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Editores y sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
