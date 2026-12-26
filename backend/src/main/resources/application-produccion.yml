@@ -1,0 +1,42 @@
+# Perfil de la PC de la oficina. Se activa junto con "local", cuyo archivo
+# (config/application-local.yml, fuera del jar) trae la contraseña de MySQL y el secreto JWT.
+#   java -jar facturacion.jar --spring.profiles.active=local,produccion
+
+server:
+  # Solo escucha en la propia PC: el equipo entra por Caddy (HTTPS, puerto 443).
+  address: 127.0.0.1
+  port: 8080
+  # Caddy indica en X-Forwarded-* que la petición original llegó por HTTPS.
+  forward-headers-strategy: native
+  error:
+    include-message: never
+
+app:
+  cookie:
+    # La cookie de sesión solo viaja por HTTPS.
+    secure: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  file:
+    name: ${FACTURACION_HOME:.}/logs/facturacion.log
+  logback:
+    rollingpolicy:
+      # Un archivo por día, comprimido, y se guardan 30 días.
+      file-name-pattern: ${FACTURACION_HOME:.}/logs/facturacion.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 20MB
+      max-history: 30

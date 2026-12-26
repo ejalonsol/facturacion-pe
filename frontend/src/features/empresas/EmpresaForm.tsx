@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { api, ApiError } from '../../lib/api'
+import { ApiError } from '../../lib/api'
 import { rucValido } from '../../lib/documentos'
 import type { Empresa } from '../../lib/types'
 import { Aviso, Campo, Input } from '../../components/ui'
+import { useGuardarEmpresa } from './hooks'
 
 const opcional = z.string().trim().optional().or(z.literal(''))
 
@@ -30,6 +31,7 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
 }) {
   const [error, setError] = useState<string | null>(null)
   const [ok, setOk] = useState(false)
+  const guardar = useGuardarEmpresa(empresa)
   const { register, handleSubmit, setError: setErrorCampo, formState: { errors, isSubmitting, isDirty } } = useForm<Datos>({
     resolver: zodResolver(esquema),
     defaultValues: {
@@ -48,9 +50,7 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
     setError(null)
     setOk(false)
     try {
-      const guardada = empresa
-        ? await api<Empresa>(`/empresas/${empresa.id}`, { method: 'PUT', body: d })
-        : await api<Empresa>('/empresas', { method: 'POST', body: d })
+      const guardada = await guardar.mutateAsync(d)
       setOk(true)
       onGuardada(guardada)
     } catch (e) {

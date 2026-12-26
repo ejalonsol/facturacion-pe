@@ -1,0 +1,22 @@
+<!--
+  Caddy como servicio de Windows con WinSW. Termina HTTPS en el puerto 443
+  y reenvia a la aplicacion en 127.0.0.1:8080.
+-->
+<service>
+  <id>facturacion-https</id>
+  <name>Facturacion HTTPS (Caddy)</name>
+  <description>Proxy HTTPS de la red local hacia el sistema de facturacion.</description>
+  <executable>%BASE%\caddy.exe</executable>
+  <arguments>run --config "%BASE%\Caddyfile" --adapter caddyfile</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <!-- Caddy guarda aqui su CA interna y los certificados -->
+  <env name="XDG_DATA_HOME" value="%BASE%\caddy-datos"/>
+  <startmode>Automatic</startmode>
+  <depend>facturacion</depend>
+  <onfailure action="restart" delay="15 sec"/>
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>

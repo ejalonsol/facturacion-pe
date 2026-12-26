@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
-import { api } from '../../lib/api'
-import type { Empresa, Pagina } from '../../lib/types'
+import type { Empresa } from '../../lib/types'
 import { TablaPaginada } from '../../components/TablaPaginada'
 import { Aviso, Cargando, Encabezado, Etiqueta, Modal } from '../../components/ui'
 import { EmpresaForm } from './EmpresaForm'
+import { listarEmpresas } from './api'
+import { useEmpresa } from './hooks'
 
 export function EmpresasPage() {
   const { usuario } = useAuth()
@@ -14,13 +14,11 @@ export function EmpresasPage() {
 
 /** Superadministrador: lista de todas las empresas, alta y edición. */
 function TodasLasEmpresas() {
-  const qc = useQueryClient()
   const { recargar } = useAuth()
   const [editando, setEditando] = useState<Empresa | null | 'nueva'>(null)
 
   const guardada = async () => {
     setEditando(null)
-    await qc.invalidateQueries({ queryKey: ['empresas'] })
     await recargar() // actualiza el selector de empresa
   }
 
@@ -34,7 +32,7 @@ function TodasLasEmpresas() {
       <TablaPaginada<Empresa>
         clave="empresas"
         placeholder="Buscar por RUC o razón social"
-        cargar={(q, page) => api<Pagina<Empresa>>('/empresas', { query: { q, page, size: 20 } })}
+        cargar={listarEmpresas}
         onFila={(e) => setEditando(e)}
         vacio="Crea tu primera empresa para empezar a facturar."
         columnas={[
@@ -66,12 +64,7 @@ function TodasLasEmpresas() {
 /** ADMIN de una empresa: edita los datos de la empresa activa. */
 function MiEmpresa() {
   const { empresa, recargar } = useAuth()
-  const qc = useQueryClient()
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['empresa', empresa?.id],
-    queryFn: () => api<Empresa>(`/empresas/${empresa!.id}`),
-    enabled: !!empresa,
-  })
+  const { data, isLoading, error } = useEmpresa(empresa?.id)
   if (!empresa) return <Aviso tipo="info">No tienes ninguna empresa asignada.</Aviso>
   return (
     <div className="max-w-3xl">
@@ -81,13 +74,10 @@ function MiEmpresa() {
         : (
           <div className="tarjeta p-6">
             <EmpresaForm
-              key={data.id}
+              key={`${data.id}-${data.version}`}
               empresa={data}
               puedeCambiarRucYEstado={false}
-              onGuardada={async (e) => {
-                qc.setQueryData(['empresa', empresa.id], e)
-                await recargar()
-              }}
+              onGuardada={() => recargar()}
             />
           </div>
         )}

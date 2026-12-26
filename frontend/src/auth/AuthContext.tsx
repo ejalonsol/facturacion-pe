@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, onSesionCaducada, renovarSesion, setAccessToken, setEmpresaActivaApi } from '../lib/api'
+import { onSesionCaducada, renovarSesion, setAccessToken, setEmpresaActivaApi } from '../lib/api'
+import { cerrarSesion, iniciarSesion, sesionActual } from '../features/auth/api'
 import type { EmpresaAcceso, Sesion, UsuarioSesion } from '../lib/types'
 
 const CLAVE_EMPRESA = 'empresaActiva'
@@ -73,16 +74,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [aplicar, limpiar])
 
   const login = useCallback(async (email: string, password: string) => {
-    const s = await api<Sesion>('/auth/login', { method: 'POST', body: { email, password } })
+    const s = await iniciarSesion(email, password)
     aplicar(s)
   }, [aplicar])
 
   const logout = useCallback(async () => {
-    try { await api('/auth/logout', { method: 'POST' }) } finally { limpiar() }
+    try { await cerrarSesion() } finally { limpiar() }
   }, [limpiar])
 
   const recargar = useCallback(async () => {
-    const s = await api<Sesion>('/auth/me')
+    const s = await sesionActual()
     aplicar(s)
   }, [aplicar])
 

@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useAuth } from '../../auth/AuthContext'
-import { api } from '../../lib/api'
-import { ROLES, type Empresa, type Pagina, type Rol, type Usuario } from '../../lib/types'
+import { ROLES, type Rol, type Usuario } from '../../lib/types'
 import { Aviso, Campo, Input, Select } from '../../components/ui'
+import { useEmpresasAsignables } from '../empresas/hooks'
+import { useGuardarUsuario } from './hooks'
 
 const esquema = (nuevo: boolean) => z.object({
   nombre: z.string().trim().min(1, 'El nombre es obligatorio').max(150),
@@ -36,11 +36,8 @@ export function UsuarioForm({ usuario, onGuardado, onCancelar }: {
     Object.fromEntries((usuario?.accesos ?? []).map((a) => [a.empresaId, a.rol])))
 
   // El superadministrador asigna roles en cualquier empresa; un ADMIN solo en la activa.
-  const { data: todas } = useQuery({
-    queryKey: ['empresas', 'todas'],
-    queryFn: () => api<Pagina<Empresa>>('/empresas', { query: { size: 100 } }),
-    enabled: soySuper,
-  })
+  const { data: todas } = useEmpresasAsignables(soySuper)
+  const guardar = useGuardarUsuario(usuario)
   const empresasAsignables = soySuper
     ? (todas?.content ?? []).map((e) => ({ id: e.id, nombre: e.razonSocial, ruc: e.ruc, activa: e.activo }))
     : yo.empresa ? [{ id: yo.empresa.id, nombre: yo.empresa.razonSocial, ruc: yo.empresa.ruc, activa: true }] : []
@@ -60,7 +57,7 @@ export function UsuarioForm({ usuario, onGuardado, onCancelar }: {
   const enviar = handleSubmit(async (d) => {
     setError(null)
     const accesos = Object.entries(roles)
-      .filter(([, rol]) => rol !== '')
+      .filter((par): par is [string, Rol] => par[1] !== '')
       .map(([empresaId, rol]) => ({ empresaId: Number(empresaId), rol }))
     if (!d.superadmin && accesos.length === 0) {
       setError('Asigna al menos una empresa con su rol.')
@@ -68,8 +65,7 @@ export function UsuarioForm({ usuario, onGuardado, onCancelar }: {
     }
     const body = { ...d, password: d.password || null, superadmin: soySuper ? d.superadmin : undefined, accesos }
     try {
-      if (nuevo) await api('/usuarios', { method: 'POST', body })
-      else await api(`/usuarios/${usuario.id}`, { method: 'PUT', body })
+      await guardar.mutateAsync(body)
       onGuardado()
     } catch (e) {
       setError((e as Error).message)

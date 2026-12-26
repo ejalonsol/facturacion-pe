@@ -5,10 +5,10 @@ Aplicación web con servidor propio para **un equipo**, orientada a **Perú**: f
 
 El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar **patrones solo donde resuelven un problema concreto** y **evitar antipatrones**. Cada producto puede tener **hasta 3 imágenes en la base de datos (opcionales)** y pertenecer a **una categoría**.
 
-**Estado:** fase 1 hecha (commit `bf243eb`, https://github.com/ejalonsol/facturacion-pe). Una revisión encontró desviaciones en ese código, que se corrigen en la fase 2 antes de añadir funciones.
+**Estado:** fases 1 y 2 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó preparada la instalación en la oficina (`deploy/`). Siguiente: fase 3, maestros.
 
 ## Stack
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (tema oscuro con tokens en `tailwind.config.js`), TanStack Query, React Router, React Hook Form y Zod.
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (temas claro y oscuro con tokens en variables CSS), TanStack Query, React Router, React Hook Form y Zod.
 - **Backend:** Spring Boot 3 (Java 21), Spring Web, Spring Data JPA (Hibernate 6), Spring Security con JWT (access y refresh rotado), Bean Validation, Flyway, OpenPDF, Spring Mail y springdoc-openapi.
 - **Base de datos:** MySQL 8.0 local (servicio `MySQL80`). Esquema `facturacion` (`utf8mb4`, InnoDB); las pruebas usan `facturacion_test`.
 - **Calidad:** ArchUnit, JaCoCo, ESLint (`typescript-eslint` y `react-hooks`), Vitest y Playwright.
@@ -103,6 +103,37 @@ DRY se aplica a reglas de negocio, no a código que solo se parece.
 - Esquemas Zod por formulario, alineados con los DTOs.
 - Componentes de UI compartidos en `components/`.
 - Las acciones que el rol del usuario no permite se ocultan, pero quien decide es el backend.
+
+### Navegación: sidebar con todas las opciones
+Un único sidebar lista todas las pantallas del sistema, agrupadas por módulo. Cada grupo se despliega y muestra sus opciones:
+
+| Grupo | Opciones |
+|---|---|
+| Inicio | Resumen del día (dashboard) |
+| Ventas | Comprobantes, Nueva factura o boleta, Notas de crédito y débito, Cotizaciones |
+| Compras | Comprobantes de compra, Nueva compra |
+| Inventario | Stock por almacén, Movimientos (entradas, salidas, ajustes, transferencias), Kardex, Valorización a una fecha, Cierre de período |
+| Maestros | Clientes, Proveedores, Productos, Categorías, Almacenes, Series, Tipo de cambio |
+| Cobros y pagos | Cuentas por cobrar, Cuentas por pagar, Cobros, Pagos |
+| Informes | Registro de Ventas 14.1, Registro de Compras 8.1, Antigüedad de saldos |
+| Administración | Empresa, Usuarios y, en la fase 7, Facturación electrónica |
+| Abajo | Mi perfil, selector de tema, cerrar sesión |
+
+- **Una sola fuente:** las opciones salen de una lista única de rutas (`navegacion.ts`), con su icono, su fase y los roles que la ven según la matriz de permisos. El router y el sidebar usan la misma lista, así que no se duplican.
+- **Por rol:** solo aparecen las opciones que el rol puede usar; un grupo sin opciones visibles no se muestra.
+- **Lo que aún no existe:** se ve con la etiqueta «Próximamente» y su fase, sin enlace roto.
+- **Estado:** marca la opción actual, abre su grupo al entrar y recuerda los grupos abiertos.
+- **Pantallas pequeñas:** en móvil y tablet el sidebar se oculta y se abre con un botón de menú, como panel lateral sobre el contenido.
+- **Contraído:** en escritorio se puede reducir a solo iconos, con el nombre como tooltip; la preferencia se guarda.
+- **Accesible:** navegable con teclado (Tab, Enter, Escape para cerrar en móvil) y con `aria-expanded` y `aria-current`.
+
+### Tema claro y oscuro
+- **Selector** en el pie del sidebar con dos opciones, Claro y Oscuro.
+- **Por defecto** sigue la preferencia del sistema operativo (`prefers-color-scheme`); en cuanto el usuario elige, se guarda en el navegador (`localStorage`) y se respeta en las siguientes visitas.
+- **Tokens:** los colores semánticos actuales (`fondo`, `panel`, `panel-2`, `borde`, `texto`, `tenue`, `marca`, `aviso`, `peligro`, `info`) pasan a variables CSS con un valor por tema. Los componentes no cambian: siguen usando `bg-fondo`, `text-texto`, etc. Nada de colores fijos en los componentes; ESLint o una búsqueda en la revisión lo comprueba.
+- **Sin parpadeo:** un script mínimo en `index.html` aplica el tema guardado antes de que cargue React.
+- **Contraste:** ambos temas cumplen WCAG AA (4,5:1 en texto normal), incluidos los estados de foco, error y deshabilitado.
+- **Fuera del tema:** los PDF y los correos de comprobantes se generan siempre en claro, porque se imprimen.
 
 ## Estructura del repositorio
 ```
@@ -269,7 +300,7 @@ El superadministrador puede todo en todas las empresas. ADMIN puede todo dentro 
 Las estimaciones son para una persona a tiempo completo.
 
 1. **Base, hecha:** login con JWT y refresh rotado, usuarios, empresas, roles por empresa, empresa activa y tema oscuro.
-2. **Corrección técnica y despliegue en la oficina (~1,5 semanas):**
+2. **Corrección técnica y despliegue en la oficina, hecha:**
    - `ContextoUsuario` inyectable en lugar de `auth/Current.java`, en `EmpresaService`, `UsuarioService` y `AuthService`.
    - `PoliticaGestionUsuarios` y `PoliticaEmpresa`, extraídas de los servicios.
    - `Usuario` y `Empresa` con métodos de negocio en lugar de setters públicos, y value object `Ruc` (reutiliza `DocumentoValidator`).
@@ -279,7 +310,8 @@ Las estimaciones son para una persona a tiempo completo.
    - Frontend: llamadas movidas a `features/<modulo>/api.ts` y `hooks.ts`.
    - Despliegue en la oficina (ver la sección Despliegue), para que el equipo pruebe desde el principio.
    - Las pruebas existentes siguen pasando sin cambios de comportamiento.
-3. **Maestros (~2,5 semanas):**
+3. **Maestros (~3 semanas):**
+   - **Primero, la navegación y el tema (~3 días):** sidebar con todas las opciones agrupadas y filtradas por rol, versión móvil y contraída, y selector de tema claro/oscuro (ver Frontend).
    - `@TenantId` con su prueba de aislamiento entre empresas.
    - Categorías.
    - Productos con hasta 3 imágenes (galería con subir, reordenar, elegir principal y borrar).
@@ -360,7 +392,11 @@ Las estimaciones son para una persona a tiempo completo.
   - **Cierre de período:** un movimiento con fecha en un mes cerrado se rechaza.
   - **Correo:** si falla, la emisión sigue confirmada y el envío queda pendiente.
   - **Importación CSV:** un CSV con un error no importa nada y lo informa por fila.
-- **Frontend (Vitest):** formularios, galería (máximo 3, reordenar), acciones ocultas según el rol y la prueba de humo de `App`.
+- **Frontend (Vitest):**
+  - Formularios, galería (máximo 3, reordenar), acciones ocultas según el rol y la prueba de humo de `App`.
+  - Sidebar: un VENDEDOR no ve Compras ni Administración; un ADMIN ve todo; las opciones pendientes muestran «Próximamente» y no navegan.
+  - Tema: sin preferencia guardada sigue al sistema; al elegir Claro se guarda y se aplica la clase en `<html>`.
+- **Visual:** cada pantalla revisada en los dos temas y en móvil, tablet y escritorio.
 - **De extremo a extremo (Playwright):** login → categoría → producto con 2 imágenes → compra → factura → PDF → correo → kardex → cobro → saldo 0.
 - **Despliegue:**
   - Desde otra PC de la red, `https://<nombre-de-la-PC>` abre el login sin aviso de certificado.

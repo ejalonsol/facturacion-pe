@@ -15,3 +15,6 @@ frontend/dist/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Binarios de despliegue (WinSW y Caddy): se descargan aparte
+deploy/bin/

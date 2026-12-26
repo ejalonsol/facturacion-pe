@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -46,6 +47,7 @@ class AuthFlowIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void recorridoDeSuperadminAdminYVendedor() throws Exception {
@@ -129,6 +131,69 @@ class AuthFlowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(desactivar))
                 .andExpect(status().isOk());
         login("luis@test.pe", "NuevaClave456", 403);
+    }
+
+    @Test
+    void versionAislamientoRevocacionYAuditoria() throws Exception {
+        String superToken = body(login("super@test.pe", "Prueba12345", 200)).get("accessToken").asText();
+        long a = crearEmpresa(superToken, "20100070970", "Empresa A SAC");
+        long b = crearEmpresa(superToken, "20601234565", "Empresa B SAC");
+
+        // ADMIN de la empresa A
+        JsonNode admin = body(mvc.perform(post("/api/usuarios").header("Authorization", "Bearer " + superToken)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nombre":"Ana Admin","email":"ana.admin@test.pe","password":"Inicial123",
+                                 "accesos":[{"empresaId":%d,"rol":"ADMIN"}]}""".formatted(a)))
+                .andExpect(status().isCreated()).andReturn());
+        String adminToken = body(login("ana.admin@test.pe", "Inicial123", 200)).get("accessToken").asText();
+
+        // Aislamiento: no puede abrir la empresa B, ni trabajando en A ni pidiendo entrar en B
+        mvc.perform(get("/api/empresas/" + b).header("Authorization", "Bearer " + adminToken)
+                .header("X-Empresa-Id", a)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/empresas/" + b).header("Authorization", "Bearer " + adminToken)
+                .header("X-Empresa-Id", b)).andExpect(status().isForbidden());
+
+        // Bloqueo optimista: dos ediciones sobre la misma versión, la segunda recibe 409
+        JsonNode empresaA = body(mvc.perform(get("/api/empresas/" + a).header("Authorization", "Bearer " + adminToken)
+                .header("X-Empresa-Id", a)).andExpect(status().isOk()).andReturn());
+        long version = empresaA.get("version").asLong();
+        String edicion = """
+                {"ruc":"20100070970","razonSocial":"%s","version":%d}""";
+        JsonNode editada = body(mvc.perform(put("/api/empresas/" + a).header("Authorization", "Bearer " + adminToken)
+                        .header("X-Empresa-Id", a).contentType(MediaType.APPLICATION_JSON)
+                        .content(edicion.formatted("Empresa A Editada SAC", version)))
+                .andExpect(status().isOk()).andReturn());
+        assertThat(editada.get("version").asLong()).isEqualTo(version + 1);
+        mvc.perform(put("/api/empresas/" + a).header("Authorization", "Bearer " + adminToken)
+                        .header("X-Empresa-Id", a).contentType(MediaType.APPLICATION_JSON)
+                        .content(edicion.formatted("Cambio perdido SAC", version)))
+                .andExpect(status().isConflict());
+
+        // El ADMIN crea un vendedor; la auditoría registra quién lo creó
+        String pepe = """
+                {"nombre":"Pepe","email":"pepe@test.pe","password":"Inicial123","activo":%s,
+                 "accesos":[{"empresaId":%d,"rol":"VENDEDOR"}]}""";
+        JsonNode vendedor = body(mvc.perform(post("/api/usuarios").header("Authorization", "Bearer " + adminToken)
+                        .header("X-Empresa-Id", a).contentType(MediaType.APPLICATION_JSON)
+                        .content(pepe.formatted("true", a)))
+                .andExpect(status().isCreated()).andReturn());
+        Long creadoPor = jdbc.queryForObject("select creado_por from usuario where email = 'pepe@test.pe'", Long.class);
+        assertThat(creadoPor).isEqualTo(admin.get("id").asLong());
+
+        // Al desactivarlo, el evento cierra sus sesiones: su refresh token deja de valer
+        Cookie rt = login("pepe@test.pe", "Inicial123", 200).getResponse().getCookie("rt");
+        mvc.perform(put("/api/usuarios/" + vendedor.get("id").asLong())
+                        .header("Authorization", "Bearer " + adminToken).header("X-Empresa-Id", a)
+                        .contentType(MediaType.APPLICATION_JSON).content(pepe.formatted("false", a)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/auth/refresh").cookie(rt)).andExpect(status().isUnauthorized());
+    }
+
+    private long crearEmpresa(String token, String ruc, String razon) throws Exception {
+        return body(mvc.perform(post("/api/empresas").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"ruc\":\"%s\",\"razonSocial\":\"%s\"}".formatted(ruc, razon)))
+                .andExpect(status().isCreated()).andReturn()).get("id").asLong();
     }
 
     private MvcResult login(String email, String password, int esperado) throws Exception {

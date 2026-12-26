@@ -1,0 +1,25 @@
+# HTTPS para la red de la oficina. instalar.ps1 reemplaza __HOST__ por el nombre de esta PC.
+# "tls internal": Caddy crea su propia autoridad certificadora. Su certificado raiz
+# (caddy-datos\caddy\pki\authorities\local\root.crt) se instala una vez en cada PC del equipo.
+
+{
+	# Sin panel de administracion y sin escuchar en el puerto 80: el firewall solo abre el 443.
+	admin off
+	auto_https disable_redirects
+}
+
+https://__HOST__, https://localhost {
+	tls internal
+
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		-Server
+	}
+}

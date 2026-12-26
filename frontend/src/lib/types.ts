@@ -51,6 +51,7 @@ export interface Empresa {
   telefono: string | null
   activo: boolean
   creadoEn: string
+  version: number
 }
 
 export interface Acceso {
@@ -69,4 +70,5 @@ export interface Usuario {
   debeCambiarClave: boolean
   ultimoAcceso: string | null
   accesos: Acceso[]
+  version: number
 }

@@ -1,0 +1,28 @@
+<!--
+  Servicio de Windows con WinSW (https://github.com/winsw/winsw).
+  instalar.ps1 copia este archivo junto a WinSW renombrado como facturacion-servicio.exe
+  y reemplaza __JAVA__ por la ruta de java.exe (JDK 21).
+-->
+<service>
+  <id>facturacion</id>
+  <name>Facturacion e inventario</name>
+  <description>API y frontend del sistema de facturacion (Spring Boot, puerto 8080 solo local).</description>
+  <executable>__JAVA__</executable>
+  <arguments>-Xms256m -Xmx768m -Dfile.encoding=UTF-8 -jar "%BASE%\facturacion.jar" --spring.profiles.active=local,produccion</arguments>
+  <workingdirectory>%BASE%</workingdirectory>
+  <env name="FACTURACION_HOME" value="%BASE%"/>
+  <!-- Arranca solo con Windows, despues de MySQL -->
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+  <depend>MySQL80</depend>
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>30 sec</stoptimeout>
+  <!-- Salida de consola del proceso; el log de la aplicacion va en logs\facturacion.log -->
+  <logpath>%BASE%\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>5</keepFiles>
+  </log>
+</service>

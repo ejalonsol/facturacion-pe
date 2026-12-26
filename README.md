@@ -8,14 +8,17 @@ valorizado a costo promedio ponderado, cobros, pagos e informes. Multiempresa y 
 
 ## Estado
 
+El plan completo está en [docs/PLAN.md](docs/PLAN.md).
+
 | Fase | Contenido | Estado |
 |---|---|---|
 | 1. Base | Login, usuarios, empresas, roles por empresa, empresa activa | Hecha |
-| 2. Maestros | Clientes, proveedores, productos, categorías, almacenes, series | Pendiente |
-| 3. Ventas | Facturas, boletas, notas, cotizaciones, PDF, email | Pendiente |
-| 4. Compras e inventario | Compras, movimientos, kardex 13.1, valorización | Pendiente |
-| 5. Cobros, pagos e informes | Cuentas por cobrar y pagar, registros 14.1 y 8.1, Excel | Pendiente |
-| 6. Facturación electrónica | UBL 2.1, OSE/PSE, CDR, resumen diario, bajas | Pendiente |
+| 2. Corrección técnica y despliegue | Capas web/aplicación/dominio/infra, ContextoUsuario, políticas, `@Version` y auditoría, ArchUnit, JaCoCo, ESLint, instalación en la oficina | Hecha |
+| 3. Maestros | Categorías, productos con hasta 3 imágenes, clientes, proveedores, almacenes, series | Pendiente |
+| 4. Ventas | Facturas, boletas, notas, cotizaciones, PDF, email | Pendiente |
+| 5. Compras e inventario | Compras, movimientos, kardex 13.1, valorización, cierre mensual | Pendiente |
+| 6. Cobros, pagos e informes | Cuentas por cobrar y pagar, registros 14.1 y 8.1, Excel | Pendiente |
+| 7. Facturación electrónica | UBL 2.1, OSE/PSE, CDR, resumen diario, bajas | Pendiente |
 
 ## Puesta en marcha (Windows, sin Docker)
 
@@ -84,19 +87,24 @@ derecha y viaja en cada petición en la cabecera `X-Empresa-Id`.
   ya usado, se cierran todas las sesiones de ese usuario.
 - Tras 5 intentos fallidos, el email queda bloqueado 5 minutos.
 
-## Pruebas
+## Pruebas y calidad
 
 ```powershell
 cd backend
-mvn test                              # unitarias
-mvn test -Dexcluded.groups=none       # también la de integración contra facturacion_test (se borra y recrea)
+mvn test                                   # unitarias y reglas de arquitectura (ArchUnit)
+mvn verify -Dexcluded.groups=none          # además integración contra facturacion_test y cobertura >= 80 %
+                                           # en dominio y aplicación (informe: target/site/jacoco/index.html)
 
 cd frontend
-npm test
-npm run typecheck
+npm run verificar                          # typecheck + ESLint + Vitest
 ```
 
-## API (fase 1)
+ArchUnit comprueba en cada `mvn test`: sin ciclos entre módulos, `web` no usa `infra`, el dominio no
+depende de HTTP, un módulo solo usa la aplicación o el dominio de otro, entidades sin setters públicos y
+ningún acceso estático al usuario actual (se inyecta `ContextoUsuario`). ESLint impide que los componentes
+llamen a `api()` o `fetch`: las llamadas van en `features/<modulo>/api.ts` y `hooks.ts`.
+
+## API
 
 | Método | Ruta | Quién |
 |---|---|---|
@@ -108,26 +116,33 @@ npm run typecheck
 | GET, POST | `/api/usuarios` | Superadministrador, o ADMIN (solo su empresa) |
 | GET, PUT | `/api/usuarios/{id}` | Ídem |
 
+Las ediciones (`PUT`) aceptan `version`, la que devolvió la lectura. Si otra persona guardó antes, la
+respuesta es **409** y no se pierde su cambio.
+
 ## Estructura
+
+Monolito modular: cada módulo tiene `web` (controladores y DTOs), `aplicacion` (casos de uso y
+políticas de permisos), `dominio` (entidades con comportamiento, value objects, eventos) e `infra`
+(repositorios y adaptadores).
 
 ```
 backend/src/main/java/pe/facturacion/
-  auth/      login, JWT, refresh tokens, filtro de seguridad, empresa activa
-  empresa/   empresas
-  usuario/   usuarios y roles por empresa
-  common/    errores, paginación, validación de RUC/DNI
+  auth/      sesión: login, JWT, refresh tokens, filtro de seguridad
+  empresa/   empresas; ConsultaEmpresas es su API para otros módulos
+  usuario/   usuarios y roles por empresa; CuentaService es su API para la sesión
+  common/    errores de dominio, Ruc, EntidadBase (versión y auditoría), ContextoUsuario, manejador de errores
 backend/src/main/resources/db/migration/   migraciones Flyway
+backend/src/test/java/pe/facturacion/arquitectura/   reglas ArchUnit
 frontend/src/
   auth/      contexto de sesión
-  lib/       cliente de API, tipos, validaciones
+  lib/       cliente HTTP, tipos, validaciones
   components/ layout, tabla paginada, controles
-  features/  una carpeta por módulo
+  features/<modulo>/  api.ts (llamadas), hooks.ts (TanStack Query) y pantallas
+deploy/      instalación en la PC de la oficina (ver deploy/LEEME.md)
+docs/PLAN.md el plan del proyecto
 ```
 
-## Copias de seguridad
+## Instalación en la oficina y copias de seguridad
 
-Programa una tarea de Windows diaria con, por ejemplo:
-
-```powershell
-& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -u facturacion -p --single-transaction facturacion > "D:\respaldos\facturacion-$(Get-Date -Format yyyyMMdd).sql"
-```
+Ver [deploy/LEEME.md](deploy/LEEME.md): servicio de Windows, HTTPS con Caddy para la red local,
+firewall, respaldo diario y prueba mensual de restauración.

@@ -3,9 +3,9 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '../../auth/AuthContext'
-import { api } from '../../lib/api'
 import { nombreRol } from '../../lib/types'
 import { Aviso, Campo, Encabezado, Input } from '../../components/ui'
+import { useCambiarClave } from './hooks'
 
 const esquema = z.object({
   actual: z.string().min(1, 'Ingresa tu contraseña actual'),
@@ -16,13 +16,14 @@ type Datos = z.infer<typeof esquema>
 
 export function PerfilPage() {
   const { usuario, empresas, recargar } = useAuth()
+  const cambiar = useCambiarClave()
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null)
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<Datos>({ resolver: zodResolver(esquema) })
 
   const enviar = handleSubmit(async (d) => {
     setMsg(null)
     try {
-      await api('/auth/cambiar-clave', { method: 'POST', body: { actual: d.actual, nueva: d.nueva } })
+      await cambiar.mutateAsync({ actual: d.actual, nueva: d.nueva })
       reset()
       await recargar()
       setMsg({ tipo: 'ok', texto: 'Contraseña actualizada.' })
