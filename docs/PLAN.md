@@ -1,0 +1,368 @@
+# Plan: sistema de facturación e inventario (Perú)
+
+## Contexto
+Aplicación web con servidor propio para **un equipo**, orientada a **Perú**: facturas, boletas y notas; clientes; productos con categorías e imágenes; proveedores y compras; inventario valorizado a costo promedio ponderado; cobros, pagos e informes. Funciona con **varias empresas y usuarios con roles**, genera PDF y envía por email. Se instala en una PC de la oficina y el equipo entra por la red local. La facturación electrónica ante SUNAT (OSE/PSE) llega en la última fase, pero el modelo y los cálculos se diseñan desde ya para cumplirla (UBL 2.1, catálogos y reglas de redondeo de SUNAT), y así no haya que rehacerlos.
+
+El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar **patrones solo donde resuelven un problema concreto** y **evitar antipatrones**. Cada producto puede tener **hasta 3 imágenes en la base de datos (opcionales)** y pertenecer a **una categoría**.
+
+**Estado:** fase 1 hecha (commit `bf243eb`, https://github.com/ejalonsol/facturacion-pe). Una revisión encontró desviaciones en ese código, que se corrigen en la fase 2 antes de añadir funciones.
+
+## Stack
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (tema oscuro con tokens en `tailwind.config.js`), TanStack Query, React Router, React Hook Form y Zod.
+- **Backend:** Spring Boot 3 (Java 21), Spring Web, Spring Data JPA (Hibernate 6), Spring Security con JWT (access y refresh rotado), Bean Validation, Flyway, OpenPDF, Spring Mail y springdoc-openapi.
+- **Base de datos:** MySQL 8.0 local (servicio `MySQL80`). Esquema `facturacion` (`utf8mb4`, InnoDB); las pruebas usan `facturacion_test`.
+- **Calidad:** ArchUnit, JaCoCo, ESLint (`typescript-eslint` y `react-hooks`), Vitest y Playwright.
+- **Desarrollo:** `mvn spring-boot:run` en el puerto 8080 y `npm run dev` en el 5173 (proxy `/api`). Las credenciales van en `application-local.yml`, fuera de git.
+- **Producción en la oficina** (ver la sección Despliegue): un único `java -jar` que sirve la API y el frontend, instalado como servicio de Windows, con HTTPS mediante Caddy.
+
+## Ingeniería de software
+
+### Arquitectura
+**Monolito modular organizado por funcionalidad:** `auth`, `empresa`, `usuario`, `catalogo` (categorías, productos, imágenes), `terceros` (clientes, proveedores), `ventas`, `compras`, `inventario`, `tesoreria`, `reportes`, `common`. Dentro de cada módulo, las dependencias van en un solo sentido:
+
+```
+web (controladores + DTO)  →  aplicacion (casos de uso, políticas)  →  dominio (entidades, value objects, reglas, puertos, eventos)
+                                              ↓
+                                   infra (repositorios, adaptadores PDF/correo/SUNAT)
+```
+
+- Un módulo usa a otro solo a través de su **servicio público** o de **eventos de dominio**, nunca de su repositorio.
+- **Puertos** (interfaces del dominio) para las integraciones externas, con su **adaptador** en `infra`: `GeneradorPdf`, `EnviadorCorreo` y, en la fase 7, `EmisorElectronico`.
+- **Decisión aceptada:** las entidades del dominio llevan anotaciones JPA. No se crea un segundo modelo solo para persistencia, porque duplicaría cada entidad sin ningún beneficio en este proyecto. El dominio sí queda libre de Spring Web y de los controladores.
+- ArchUnit comprueba en cada `mvn test`:
+  - no hay ciclos entre módulos;
+  - `web` no usa `infra`;
+  - el dominio no depende de `org.springframework.web`;
+  - no se usan clases de contexto estáticas.
+
+### SOLID aplicado
+- **S, responsabilidad única:**
+  - Los controladores solo traducen HTTP.
+  - Los servicios orquestan casos de uso.
+  - La autorización va en políticas (`PoliticaGestionUsuarios`, `PoliticaEmpresa`, una por módulo que la necesite).
+  - Los cálculos van en clases puras: `CalculadoraComprobante`, `ValorizadorCostoPromedio`, `ValidadorImagen`.
+- **O, abierto/cerrado:** el tipo de afectación del IGV (gravado, exonerado, inafecto, exportación, gratuito) se resuelve con **Strategy** (`ReglaAfectacionIgv`, una implementación por tipo). Añadir un tipo no toca la calculadora.
+- **L, sustitución:**
+  - Sin jerarquías de entidades más allá de la base técnica `EntidadBase`.
+  - Las estrategias de IGV cumplen el mismo contrato y se prueban con el mismo conjunto de casos.
+- **I, segregación de interfaces:** puertos pequeños y específicos; `GeneradorPdf` no envía correos.
+- **D, inversión de dependencias:**
+  - Todo se inyecta por constructor: `ContextoUsuario` (usuario y empresa actuales), `Clock` (fecha y hora, para poder probar) y los puertos.
+  - Nada de estado estático ni de `new` de infraestructura dentro de la lógica.
+
+### Patrones (solo donde resuelven algo)
+| Patrón | Dónde | Por qué |
+|---|---|---|
+| Repository | Spring Data, uno por agregado | Acceso a datos aislado |
+| DTO y mapper | Entrada y salida de cada API | No exponer entidades |
+| Value Object | `Dinero` (monto y moneda), `Ruc`, `DocumentoIdentidad`, `SerieCorrelativo` | Evitar primitivos sueltos; las reglas viven en un solo sitio |
+| Strategy | Afectación del IGV | Variantes de cálculo sin `if` encadenados |
+| Ports & Adapters | PDF, correo y OSE/PSE | Cambiar de proveedor sin tocar el dominio |
+| Observer (eventos de Spring) | `ComprobanteEmitido`, `ComprobanteAnulado`, `NotaCreditoEmitida`, `CompraRegistrada` → inventario y tesorería | Ventas no depende de inventario. Se usa `@EventListener` normal: es síncrono, va en la misma transacción y propaga el error a quien publicó el evento |
+| Factory method | `Comprobante.desdeCotizacion(...)`, `NotaCredito.para(comprobante, motivo)` | La creación válida queda dentro del agregado |
+| Policy | Autorización por módulo | Saca los permisos de los servicios |
+
+### YAGNI: fuera de alcance hasta que haga falta
+- **Arquitectura:** sin microservicios, colas, CQRS ni event sourcing.
+- **Abstracciones:** sin `BaseService<T>` ni `GenericRepository<T>`. No se crean interfaces con una sola implementación, salvo los puertos de integración.
+- **Valorización:** solo costo promedio ponderado (no PEPS ni métodos configurables).
+- **Catálogo:** categorías planas, sin subcategorías. Si hicieran falta, se añadiría `categoria_padre_id`.
+- **Imágenes:** sin miniaturas en el servidor (el navegador reduce antes de subir) y sin almacenamiento externo.
+- **Inventario:**
+  - Sin lotes, fechas de vencimiento ni números de serie por unidad.
+  - Sin conversión entre unidades de compra y de venta.
+  - Sin reserva de stock.
+- **Tributos:**
+  - Sin percepciones, retenciones ni ICBPER.
+  - Tipo de cambio ingresado a mano por día (sin conexión automática a SUNAT).
+- **Rendimiento:** sin cachés hasta medir un problema.
+
+DRY se aplica a reglas de negocio, no a código que solo se parece.
+
+### Antipatrones que se evitan, y cómo
+| Antipatrón | Medida |
+|---|---|
+| Modelo anémico | Las entidades protegen sus invariantes con métodos de negocio (`usuario.desactivar()`, `comprobante.emitir(correlativo, fecha)`, `producto.agregarImagen(...)`), no con setters públicos |
+| God class | Un servicio por conjunto de casos de uso; políticas y calculadoras aparte. Se revisa cualquier clase de más de ~300 líneas |
+| Service locator / estado estático | `ContextoUsuario` inyectado en lugar de `Current.user()` |
+| Obsesión por primitivos | Value objects para dinero, RUC, documentos y series |
+| `double` para dinero | `BigDecimal` dentro de `Dinero`, con las reglas de redondeo de la sección Reglas |
+| Números y cadenas mágicas | Enums para los catálogos SUNAT: 01 (tipo de comprobante), 03 (unidad de medida), 06 (documento de identidad), 07 (afectación del IGV), 09 (motivo de nota de crédito), 12 (operación de inventario) y 54 (bienes y servicios sujetos a detracción) |
+| Consultas N+1 | `join fetch` o `@EntityGraph` en los listados. Los BLOB de imágenes nunca se cargan en listados |
+| Open session in view | Desactivado |
+| Exponer entidades por la API | Solo DTOs |
+| Pérdida silenciosa de cambios | `@Version` (bloqueo optimista) en toda entidad editable; un conflicto devuelve 409 |
+| Fuga de datos entre empresas | `@TenantId` de Hibernate (ver Multiempresa) y una prueba que lo comprueba |
+| Efectos externos dentro de la transacción | El correo se envía después del commit, nunca dentro de la transacción |
+| Excepciones tragadas | Excepciones de dominio con tipo, un único manejador global y log de lo inesperado |
+| Lógica de negocio en la vista | El frontend valida forma y muestra; las reglas viven en el backend |
+| Copiar y pegar en el frontend | Hooks por módulo y componentes compartidos |
+
+### Frontend
+- Carpetas por funcionalidad. Cada módulo tiene `api.ts` (llamadas), `hooks.ts` (TanStack Query) y sus componentes; los componentes no llaman a `fetch` ni a `api()`.
+- Esquemas Zod por formulario, alineados con los DTOs.
+- Componentes de UI compartidos en `components/`.
+- Las acciones que el rol del usuario no permite se ocultan, pero quien decide es el backend.
+
+## Estructura del repositorio
+```
+facturacion-pe/
+  backend/src/main/java/pe/facturacion/
+    <modulo>/{web,aplicacion,dominio,infra}/
+    common/        errores, paginación, EntidadBase, ContextoUsuario, Dinero, auditoría
+  backend/src/main/resources/db/migration/     Flyway V1__..., V2__...
+  backend/src/test/java/pe/facturacion/arquitectura/   reglas ArchUnit
+  frontend/src/{lib,components,auth,features/<modulo>/{api.ts,hooks.ts,*.tsx}}
+  docs/PLAN.md     este plan
+  deploy/          Caddyfile, configuración del servicio de Windows, scripts de respaldo y restauración
+  README.md
+```
+
+## Modelo de datos
+
+### Multiempresa
+- Toda tabla de negocio lleva `empresa_id`, marcada con **`@TenantId`** de Hibernate 6. Un `CurrentTenantIdentifierResolver` la toma de `ContextoUsuario`.
+- Hibernate rellena `empresa_id` al insertar y la filtra en cada consulta.
+- Una prueba de integración pide por id un registro de otra empresa y debe recibir 404. Si en alguna ruta de carga `@TenantId` no filtrara, esa ruta usaría `findByIdAndEmpresaId`, y la prueba lo detecta.
+- `usuario`, `empresa`, `usuario_empresa` y `refresh_token` son globales: no llevan `@TenantId`.
+
+### Columnas comunes
+- `creado_en` y `actualizado_en` (ya existen).
+- `creado_por` y `actualizado_por`, con Spring Data Auditing y un `AuditorAware` que lee `ContextoUsuario`.
+- `version` para el bloqueo optimista.
+
+### Tablas
+- **Seguridad (hecho):** `usuario`, `empresa`, `usuario_empresa`, `refresh_token`.
+- **Empresa:** RUC, razón social, dirección fiscal, ubigeo, logo y cuenta de detracciones del Banco de la Nación.
+  - `serie`: tipo de comprobante, serie (F001/B001/FC01…) y correlativo actual.
+  - `tipo_cambio`: fecha, compra y venta; se ingresa a mano.
+- **Catálogo:**
+  - `categoria`: nombre (único por empresa), descripción y `activo`.
+  - `producto`:
+    - `codigo` (único por empresa) y `descripcion`.
+    - `categoria_id`, **opcional**.
+    - Unidad de medida (catálogo 03) y afectación del IGV (catálogo 07).
+    - **`precio_venta` con IGV incluido.** El valor unitario sin IGV se calcula a partir de él.
+    - `controla_stock`, `stock_minimo`, `activo`.
+    - Código de detracción (catálogo 54), opcional.
+  - `producto_imagen`:
+    - `producto_id` (FK con borrado en cascada).
+    - `orden`: anulable, `UNIQUE(producto_id, orden)` y `CHECK (orden BETWEEN 1 AND 3)`. La 1 es la principal.
+    - `nombre_archivo`, `tipo_mime`, `tamano_bytes`, `sha256` (para el `ETag`), `contenido MEDIUMBLOB` y `creado_en`.
+- **Terceros:** `cliente` y `proveedor`, con tipo y número de documento (catálogo 06: RUC, DNI, CE o pasaporte), dirección y email.
+- **Almacenes:** `almacen`.
+- **Ventas:**
+  - `cotizacion`.
+  - `comprobante_venta`:
+    - Tipo (01, 03, 07 u 08), serie y correlativo, fecha de emisión.
+    - Moneda PEN/USD y tipo de cambio; contado, o crédito con cuotas.
+    - Estado: BORRADOR, EMITIDO o ANULADO.
+    - Motivo (catálogo 09) y comprobante de referencia, en las notas.
+    - Datos de detracción (porcentaje, monto y cuenta).
+    - Estado SUNAT, que se usa en la fase 7.
+  - `comprobante_venta_linea`.
+  - `envio_correo`: comprobante, destinatario, estado, intentos y último error.
+- **Compras:** `comprobante_compra` y sus líneas.
+- **Inventario:**
+  - `stock`: producto × almacén, con cantidad y costo promedio.
+  - `movimiento_inventario`: operación (catálogo 12), cantidad, costo unitario, saldos posteriores y documento de origen.
+  - `periodo_inventario`: año, mes, cerrado sí/no, quién lo cerró y cuándo.
+- **Tesorería:** `cobro` y `pago`, aplicados a uno o varios comprobantes; saldo pendiente de cada uno.
+
+### Precisión numérica
+| Dato | Tipo |
+|---|---|
+| Importes (líneas, totales, cobros) | `DECIMAL(14,2)` |
+| Cantidades | `DECIMAL(14,4)` |
+| Valor y precio unitario (SUNAT admite hasta 10 decimales) | `DECIMAL(20,10)` |
+| Costos unitarios y costo promedio | `DECIMAL(18,6)` |
+
+## Reglas de negocio
+
+### Comprobantes
+- **IGV 18 %**, configurable por empresa, calculado por línea con la estrategia de su afectación.
+- **Redondeo, compatible con SUNAT y fijado desde la fase 4:**
+  - El valor unitario se calcula a partir del precio con IGV, con 10 decimales.
+  - Por cada línea: `valor_venta = round2(cantidad × valor_unitario)` e `igv = round2(valor_venta × tasa)`.
+  - Los totales son la suma de las líneas ya redondeadas, nunca un recálculo sobre el total.
+  - Todo con `RoundingMode.HALF_UP`.
+- **Cliente según el comprobante:**
+  - Una factura exige un cliente con RUC válido.
+  - Una boleta de más de S/ 700 (o su equivalente en USD) exige un documento de identidad del cliente.
+  - Por debajo de ese importe, la boleta admite "cliente varios".
+- **Correlativo** por serie, asignado al emitir con `SELECT ... FOR UPDATE`.
+- **Fecha de emisión:**
+  - No puede ser futura ni anterior al plazo permitido (configurable).
+  - El plazo vigente de SUNAT se revisa y se fija en la fase 7.
+- **Comprobante emitido:**
+  - No se edita; se corrige con una nota de crédito o de débito.
+  - "Anular" es distinto antes y después de la fase 7:
+    - Antes de la fase 7 se permite anular internamente, con motivo y auditoría.
+    - Desde la fase 7 se hace con una comunicación de baja o una nota de crédito, según SUNAT.
+- **Notas de crédito (catálogo 09):**
+  - Los motivos 01 (anulación de la operación), 06 (devolución total) y 07 (devolución por ítem) reingresan stock al costo de la salida original.
+  - Los demás motivos (descuentos, corrección de la descripción, etc.) solo ajustan importes y saldo.
+- **Detracción (SPOT):**
+  - Aplica si un producto o servicio sujeto (catálogo 54) supera el umbral vigente.
+  - Calcula el monto y muestra en el PDF la leyenda obligatoria y la cuenta del Banco de la Nación.
+  - El saldo a cobrar al cliente descuenta la detracción.
+
+### Inventario
+- **Costo promedio ponderado:**
+  - Entrada: `nuevo_costo = (stock·costo + cantidad·costo_unitario) / (stock + cantidad)`.
+  - Salida: al costo promedio vigente.
+  - Cada movimiento guarda el saldo resultante.
+  - Bloqueo de fila en `stock` para evitar carreras entre usuarios.
+- **Movimientos con fecha anterior:** recalculan los posteriores del mismo producto y almacén, solo dentro de un **período abierto**.
+- **Cierre mensual:**
+  - Un ADMIN o CONTADOR cierra el mes.
+  - Desde ese momento no se aceptan movimientos con fecha de ese mes.
+  - Reabrirlo solo puede hacerlo un ADMIN, y queda auditado.
+  - Así el kardex ya declarado no cambia.
+- **Stock negativo:** no se permite (configurable por empresa).
+- **Transacciones:** emitir una venta, registrar una compra o emitir una nota de crédito publica un evento. Inventario y tesorería lo procesan en la misma transacción, y si fallan, no se emite nada.
+
+### Imágenes de producto
+- **Opcionales y como máximo 3.** El dominio rechaza la cuarta (409); la base de datos lo garantiza aunque dos subidas lleguen a la vez.
+- **Validación:**
+  - Formatos JPEG, PNG o WebP, comprobados por la firma de bytes.
+  - Máximo 2 MB cada una.
+  - El navegador las reduce a 1600 px de lado máximo antes de subirlas.
+- **Reordenar:** en una transacción, se ponen las afectadas a `orden = NULL` y luego se asignan los valores definitivos. Así no se incumplen el `UNIQUE` ni el `CHECK`.
+- **Servirlas:** por su propio endpoint, con `ETag` (el `sha256`), `Cache-Control`, `Content-Type` fijo y `X-Content-Type-Options: nosniff`. Nunca van dentro del JSON del producto.
+
+### Categorías
+- Un producto tiene una o ninguna.
+- Los listados se filtran por categoría.
+- Una categoría con productos no se borra: se desactiva.
+
+### Importación CSV de productos
+- **En dos pasos:**
+  1. Validación: un informe de errores por fila, sin guardar nada.
+  2. Confirmación: importa todo en una sola transacción (todo o nada).
+- Un código que ya existe se actualiza solo si el usuario lo elige.
+
+### Correo
+- Se envía **después del commit**, de forma asíncrona, y se registra en `envio_correo`.
+- Si falla, queda como pendiente con el error, y el usuario puede reenviarlo.
+
+## Permisos por rol
+El superadministrador puede todo en todas las empresas. ADMIN puede todo dentro de su empresa.
+
+| Acción | VENDEDOR | ALMACEN | CONTADOR |
+|---|---|---|---|
+| Ver productos y precios | ✓ | ✓ | ✓ |
+| Ver costos y valorización | — | ✓ | ✓ |
+| Crear o editar productos, categorías e imágenes | — | ✓ | — |
+| Crear o editar clientes | ✓ | — | ✓ |
+| Crear o editar proveedores | — | ✓ | ✓ |
+| Cotizar y emitir facturas y boletas | ✓ | — | — |
+| Emitir notas de crédito o débito, y anular | — | — | ✓ |
+| Registrar compras | — | ✓ | ✓ |
+| Ajustes y transferencias de inventario | — | ✓ | — |
+| Cerrar el período de inventario | — | — | ✓ |
+| Registrar cobros y pagos | ✓ (cobros) | — | ✓ |
+| Informes y registros SUNAT | — | — | ✓ |
+| Series, empresa y usuarios | — | — | — |
+
+## Fases y estimación
+Las estimaciones son para una persona a tiempo completo.
+
+1. **Base, hecha:** login con JWT y refresh rotado, usuarios, empresas, roles por empresa, empresa activa y tema oscuro.
+2. **Corrección técnica y despliegue en la oficina (~1,5 semanas):**
+   - `ContextoUsuario` inyectable en lugar de `auth/Current.java`, en `EmpresaService`, `UsuarioService` y `AuthService`.
+   - `PoliticaGestionUsuarios` y `PoliticaEmpresa`, extraídas de los servicios.
+   - `Usuario` y `Empresa` con métodos de negocio en lugar de setters públicos, y value object `Ruc` (reutiliza `DocumentoValidator`).
+   - Migración `V2`: `version`, `creado_por` y `actualizado_por` en las tablas existentes, con `@Version` y auditoría.
+   - Paquetes reorganizados en `web/aplicacion/dominio/infra`.
+   - ArchUnit, JaCoCo y ESLint, con `npm run lint`.
+   - Frontend: llamadas movidas a `features/<modulo>/api.ts` y `hooks.ts`.
+   - Despliegue en la oficina (ver la sección Despliegue), para que el equipo pruebe desde el principio.
+   - Las pruebas existentes siguen pasando sin cambios de comportamiento.
+3. **Maestros (~2,5 semanas):**
+   - `@TenantId` con su prueba de aislamiento entre empresas.
+   - Categorías.
+   - Productos con hasta 3 imágenes (galería con subir, reordenar, elegir principal y borrar).
+   - Importación CSV.
+   - Clientes, proveedores, almacenes, series y tipo de cambio.
+4. **Ventas (~4 semanas):**
+   - Cotizaciones, facturas y boletas, notas de crédito y débito con motivos.
+   - IGV con Strategy, redondeo SUNAT y detracciones.
+   - PDF con logo (`GeneradorPdf` con OpenPDF).
+   - Correo después del commit (`EnviadorCorreo`) con reenvío.
+   - Anulación interna.
+5. **Compras e inventario (~3 semanas):**
+   - Compras, entradas, salidas, ajustes y transferencias.
+   - Stock por almacén.
+   - Kardex valorizado (formato 13.1) y valorización a una fecha.
+   - Cierre mensual.
+6. **Cobros, pagos e informes (~2 semanas):**
+   - Cuentas por cobrar y pagar, con antigüedad de saldos.
+   - Cobros y pagos parciales.
+   - Dashboard.
+   - Registro de Ventas (14.1) y de Compras (8.1); exportación a Excel.
+7. **Facturación electrónica SUNAT (~3–4 semanas):**
+   - Adaptador de `EmisorElectronico` para un OSE/PSE.
+   - UBL 2.1, CDR, resumen diario de boletas y comunicación de baja.
+   - QR y hash en el PDF.
+   - Plazos vigentes de SUNAT configurados.
+
+## Despliegue en la oficina (fase 2)
+- **Servicio de Windows:**
+  - La aplicación corre como servicio con WinSW, `facturacion.jar`, y se reinicia sola al arrancar la PC.
+  - El jar incluye el build del frontend.
+- **HTTPS:**
+  - Caddy actúa como proxy inverso con certificado interno (`tls internal`).
+  - El equipo entra por `https://<nombre-de-la-PC>`.
+  - Su certificado raíz se instala una vez en cada PC del equipo.
+  - Con HTTPS, la cookie de sesión se marca como `secure` (`app.cookie.secure: true`).
+- **Firewall:** una regla que abre solo el puerto 443 en la red privada. MySQL no se expone fuera de `localhost`.
+- **Logs:** rotación diaria de los archivos de log y endpoint de salud (`/actuator/health`).
+- **Respaldos:**
+  - `mysqldump` diario con una tarea programada, conservando 30 días.
+  - Una restauración de prueba mensual en el esquema `facturacion_restore`, con un script de verificación.
+  - Las imágenes van dentro del respaldo (hasta 6 MB por producto).
+
+## Seguridad y calidad
+- **Autenticación y permisos:** BCrypt, JWT de vida corta, refresh token rotado y guardado como hash, bloqueo tras intentos fallidos y permisos por rol comprobados en el backend.
+- **Auditoría:** `creado_por` y `actualizado_por` en todas las tablas, y log de emisiones, anulaciones, cierres y reaperturas de período.
+- **Subida de imágenes:** límites de multipart `max-file-size: 2MB` y `max-request-size: 7MB`.
+- **Definición de terminado de cada fase:**
+  - Pruebas en verde: unitarias, de integración, ArchUnit, frontend y la ruta de extremo a extremo de la fase.
+  - Lint sin errores.
+  - JaCoCo de al menos el 80 % en `dominio` y `aplicacion`.
+  - README actualizado.
+  - Commit y push a GitHub.
+
+## Verificación
+- **Unitarias (JUnit 5):**
+  - `CalculadoraComprobante`, con cada estrategia de IGV y casos de redondeo: por ejemplo, 3 líneas de S/ 0,10 con IGV, comprobando que los totales cuadran con la suma de las líneas.
+  - `ValorizadorCostoPromedio`: comprar 10 a 5,00 y 10 a 7,00 da costo 6,00; vender 5 sale valorizado en 30,00.
+  - Reglas de cliente: factura sin RUC rechazada; boleta de S/ 701 sin documento rechazada.
+  - Detracción calculada, con su leyenda en el PDF.
+  - `ValidadorImagen` rechaza un PDF renombrado a `.jpg` y un archivo de 3 MB.
+  - `Producto.agregarImagen` falla con la cuarta.
+  - Value objects `Dinero`, `Ruc` y `DocumentoIdentidad`.
+- **Arquitectura (ArchUnit):** las reglas de la sección Arquitectura.
+- **Integración contra `facturacion_test`:**
+  - **Aislamiento:** un registro de la empresa B pedido por id desde la empresa A devuelve 404, y los listados no lo incluyen.
+  - **Imágenes:**
+    - Un producto sin imágenes y con categoría se crea.
+    - Tras 3 imágenes, la cuarta devuelve 409.
+    - Intercambiar las imágenes 1 y 2 funciona.
+    - El listado no lee los BLOB.
+  - **Conflictos de edición:** dos ediciones con la misma `version` hacen que la segunda reciba 409.
+  - **Emisión:**
+    - Emitir una venta descuenta stock en la misma transacción.
+    - Un fallo en inventario impide la emisión.
+    - Dos emisiones concurrentes no repiten correlativo.
+  - **Notas de crédito:** una nota por devolución reingresa stock; una por descuento no lo hace.
+  - **Cierre de período:** un movimiento con fecha en un mes cerrado se rechaza.
+  - **Correo:** si falla, la emisión sigue confirmada y el envío queda pendiente.
+  - **Importación CSV:** un CSV con un error no importa nada y lo informa por fila.
+- **Frontend (Vitest):** formularios, galería (máximo 3, reordenar), acciones ocultas según el rol y la prueba de humo de `App`.
+- **De extremo a extremo (Playwright):** login → categoría → producto con 2 imágenes → compra → factura → PDF → correo → kardex → cobro → saldo 0.
+- **Despliegue:**
+  - Desde otra PC de la red, `https://<nombre-de-la-PC>` abre el login sin aviso de certificado.
+  - Tras reiniciar la PC, el servicio vuelve solo.
+  - La restauración de prueba del respaldo funciona.
