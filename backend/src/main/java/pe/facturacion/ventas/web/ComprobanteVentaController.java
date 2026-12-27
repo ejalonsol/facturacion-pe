@@ -1,5 +1,6 @@
 package pe.facturacion.ventas.web;
 
+import pe.facturacion.common.dominio.MedioPago;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -75,7 +76,8 @@ public class ComprobanteVentaController {
                         .map(m -> new MotivoDto(m.codigo(), m.descripcion(), m.alcance().name(), m.devuelveStock())).toList(),
                 opciones(MotivoNotaDebito.values()),
                 Arrays.stream(CodigoDetraccion.values())
-                        .map(d -> new DetraccionTasaDto(d.codigo(), d.descripcion(), d.porcentaje(), d.umbral())).toList());
+                        .map(d -> new DetraccionTasaDto(d.codigo(), d.descripcion(), d.porcentaje(), d.umbral())).toList(),
+                opciones(MedioPago.values()));
     }
 
     /** @param notas true: solo notas; false: solo facturas y boletas; sin valor: todos */

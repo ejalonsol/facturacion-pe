@@ -21,7 +21,7 @@ public enum TipoComprobanteCompra implements CodigoSunat {
     @Override public String codigo() { return codigo; }
     @Override public String descripcion() { return descripcion; }
 
-    /** El IGV de una factura es crédito fiscal y no va al costo; el de una boleta sí. */
+    /** El IGV de una factura es crédito fiscal (va al Registro de Compras); el de una boleta no. El costo lleva el IGV en ambas. */
     public boolean daCreditoFiscal() { return creditoFiscal; }
 
     @Converter(autoApply = true)

@@ -33,6 +33,23 @@ public interface ComprobanteVentaRepository extends JpaRepository<ComprobanteVen
 
     List<ComprobanteVenta> findByReferenciaIdOrderById(Long referenciaId);
 
+    /** Para el Registro de Ventas: emitidos y anulados del rango, en orden de tipo, serie y número. */
+    @Query("""
+            select c from ComprobanteVenta c
+            where c.fechaEmision between :desde and :hasta
+            order by c.fechaEmision, c.tipo, c.serie, c.numero
+            """)
+    List<ComprobanteVenta> delPeriodo(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
+    /** Moneda, tipo, suma del total y cantidad de los comprobantes emitidos (no anulados) del rango. */
+    @Query("""
+            select c.moneda, c.tipo, sum(c.totales.total), count(c) from ComprobanteVenta c
+            where c.estado = pe.facturacion.ventas.dominio.EstadoComprobante.EMITIDO
+              and c.fechaEmision between :desde and :hasta
+            group by c.moneda, c.tipo
+            """)
+    List<Object[]> totalesPorTipo(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
+
     List<ComprobanteVenta> findByReferenciaIdAndTipoAndEstado(Long referenciaId, TipoComprobante tipo,
                                                               EstadoComprobante estado);
 

@@ -1,5 +1,7 @@
 package pe.facturacion.ventas.dominio;
 
+import pe.facturacion.common.dominio.PagoInmediato;
+import pe.facturacion.common.dominio.FormaPago;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
@@ -365,6 +367,29 @@ public class ComprobanteVenta extends EntidadDeEmpresa {
     }
 
     /** Lo que sale del almacén: las líneas de productos que controlan stock. */
+    /**
+     * Lo que tesorería registra como cuenta por cobrar (factura, boleta o nota de débito).
+     *
+     * @param cobro si se cobró al emitirlo (solo al contado); null si queda pendiente
+     */
+    public VentaPorCobrar eventoPorCobrar(PagoInmediato cobro) {
+        if (tipo == TipoComprobante.NOTA_CREDITO) throw new IllegalStateException("Una nota de crédito no se cobra");
+        if (cobro != null && formaPago == FormaPago.CREDITO) {
+            throw new ReglaNegocioException("Una venta al crédito no se cobra al emitirla: registra los cobros de sus cuotas");
+        }
+        List<VentaPorCobrar.Vencimiento> vencen = formaPago == FormaPago.CREDITO
+                ? cuotas.stream().map(q -> new VentaPorCobrar.Vencimiento(q.getFechaVencimiento(), q.getMonto())).toList()
+                : List.of(new VentaPorCobrar.Vencimiento(fechaEmision, montoNeto));
+        return new VentaPorCobrar(getId(), tipo.codigo(), referencia(), cliente.getClienteId(), cliente.getTipoDocumento(),
+                cliente.getDocumento(), cliente.getNombre(), moneda, fechaEmision, montoNeto, vencen, cobro);
+    }
+
+    /** Lo que una nota de crédito descuenta de la deuda del comprobante que modifica. */
+    public CreditoAplicado eventoCredito() {
+        if (tipo != TipoComprobante.NOTA_CREDITO) throw new IllegalStateException("Solo una nota de crédito");
+        return new CreditoAplicado(getId(), referenciaId, fechaEmision, totales.getTotal());
+    }
+
     public ComprobanteEmitido eventoEmision() {
         return new ComprobanteEmitido(getId(), almacenId, fechaEmision, tipo.codigo() + " " + referencia(),
                 lineas.stream().map(LineaVenta::getDetalle).filter(DetalleLinea::isControlaStock)

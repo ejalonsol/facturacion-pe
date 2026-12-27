@@ -67,9 +67,9 @@ class DatosDeVentaTest {
     @Test
     void soloProductosActivosYConPrecio() {
         ProductoResumen gas = new ProductoResumen(9L, "GAS", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null,
-                new BigDecimal("8.26"), true, null);
-        ProductoResumen sinPrecio = new ProductoResumen(8L, "NUEVO", "Nuevo", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null);
-        ProductoResumen inactivo = new ProductoResumen(7L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, BigDecimal.ONE, false, null);
+                new BigDecimal("8.26"), true, null, null, null);
+        ProductoResumen sinPrecio = new ProductoResumen(8L, "NUEVO", "Nuevo", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null, null, null);
+        ProductoResumen inactivo = new ProductoResumen(7L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, BigDecimal.ONE, false, null, null, null);
         when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(9L, gas, 8L, sinPrecio, 7L, inactivo));
         List<LineaNueva> l = datos().lineas(List.of(new LineaPedida(9L, BigDecimal.ONE, null),
                 new LineaPedida(9L, BigDecimal.ONE, new BigDecimal("9"))), new BigDecimal("3.8"));

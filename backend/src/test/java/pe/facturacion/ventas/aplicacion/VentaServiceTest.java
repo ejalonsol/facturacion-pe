@@ -26,7 +26,7 @@ import pe.facturacion.ventas.dominio.ComprobanteVenta;
 import pe.facturacion.ventas.dominio.Cotizacion;
 import pe.facturacion.ventas.dominio.EstadoComprobante;
 import pe.facturacion.ventas.dominio.EstadoCotizacion;
-import pe.facturacion.ventas.dominio.FormaPago;
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.ventas.dominio.MotivoNotaCredito;
 import pe.facturacion.ventas.dominio.SaldoNotas;
 import pe.facturacion.ventas.infra.ComprobanteVentaRepository;
@@ -92,7 +92,7 @@ class VentaServiceTest {
 
     private VentaService.NuevaVenta nueva(Long cotizacion, String enviarA) {
         return new VentaService.NuevaVenta(TipoComprobante.FACTURA, "f001", HOY, 3L, null, null, 2L, FormaPago.CONTADO,
-                List.of(), null, cotizacion, List.of(new LineaPedida(9L, BigDecimal.ONE, null)), enviarA);
+                List.of(), null, cotizacion, List.of(new LineaPedida(9L, BigDecimal.ONE, null)), enviarA, null);
     }
 
     @Test
@@ -118,9 +118,9 @@ class VentaServiceTest {
     @Test
     void validaFechaTipoYPermisos() {
         var futura = new VentaService.NuevaVenta(TipoComprobante.FACTURA, "F001", HOY.plusDays(1), 3L, null, null, 2L,
-                null, null, null, null, List.of(), null);
+                null, null, null, null, List.of(), null, null);
         assertThatThrownBy(() -> service.emitir(futura)).hasMessageContaining("futura");
-        var sinTipo = new VentaService.NuevaVenta(null, "F001", HOY, 3L, null, null, 2L, null, null, null, null, List.of(), null);
+        var sinTipo = new VentaService.NuevaVenta(null, "F001", HOY, 3L, null, null, 2L, null, null, null, null, List.of(), null, null);
         assertThatThrownBy(() -> service.emitir(sinTipo)).hasMessageContaining("factura o boleta");
         when(contexto.usuario()).thenReturn(CONTADOR_10);
         assertThatThrownBy(() -> service.emitir(nueva(null, null))).isInstanceOf(PermisoDenegadoException.class);

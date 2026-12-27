@@ -19,7 +19,7 @@ import pe.facturacion.ventas.dominio.DocumentoImprimible.Dato;
 import pe.facturacion.ventas.dominio.DocumentoImprimible.Fila;
 import pe.facturacion.ventas.dominio.EstadoComprobante;
 import pe.facturacion.ventas.dominio.EstadoCotizacion;
-import pe.facturacion.ventas.dominio.FormaPago;
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.ventas.dominio.GeneradorPdf;
 import pe.facturacion.ventas.dominio.MontoEnLetras;
 import pe.facturacion.ventas.dominio.Totales;

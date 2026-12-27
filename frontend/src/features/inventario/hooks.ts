@@ -38,10 +38,10 @@ export const useKardex = (productoId: number | null, almacenId: number | null, d
     enabled: productoId != null && almacenId != null && desde.length === 10 && hasta.length === 10,
   })
 
-export const useValorizacion = (fecha: string, almacenId: number | null) =>
+export const useValorizacion = (fecha: string, almacenId: number | null, categoria = '') =>
   useQuery({
-    queryKey: [CLAVE_INVENTARIO, 'valorizacion', fecha, almacenId],
-    queryFn: () => consultarValorizacion(fecha, almacenId),
+    queryKey: [CLAVE_INVENTARIO, 'valorizacion', fecha, almacenId, categoria],
+    queryFn: () => consultarValorizacion(fecha, almacenId, categoria),
     enabled: fecha.length === 10,
   })
 

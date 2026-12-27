@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import pe.facturacion.catalogo.aplicacion.CatalogoCompartido;
 import pe.facturacion.catalogo.aplicacion.CatalogoCompartido.ProductoResumen;
+import pe.facturacion.common.error.ReglaNegocioException;
 import pe.facturacion.common.dominio.CodigoSunat;
 import pe.facturacion.common.web.PageResponse;
 import pe.facturacion.inventario.aplicacion.ConsultasInventario;
@@ -168,8 +169,20 @@ public class InventarioController {
     @GetMapping("/valorizacion")
     public ConsultasInventario.Valorizacion valorizacion(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
-            @RequestParam(required = false) Long almacenId) {
-        return consultas.valorizacion(fecha, almacenId);
+            @RequestParam(required = false) Long almacenId,
+            @RequestParam(required = false) String categoria) {
+        return consultas.valorizacion(fecha, almacenId, filtroCategoria(categoria));
+    }
+
+    /** categoria: vacía = todas; «ninguna» = productos sin categoría; si no, el id de la categoría. */
+    static ConsultasInventario.FiltroCategoria filtroCategoria(String categoria) {
+        if (categoria == null || categoria.isBlank()) return ConsultasInventario.FiltroCategoria.TODAS;
+        if (categoria.equals("ninguna")) return ConsultasInventario.FiltroCategoria.SIN_CATEGORIA;
+        try {
+            return new ConsultasInventario.FiltroCategoria.Una(Long.parseLong(categoria));
+        } catch (NumberFormatException e) {
+            throw new ReglaNegocioException("La categoría no es válida");
+        }
     }
 
     @GetMapping("/documentos")

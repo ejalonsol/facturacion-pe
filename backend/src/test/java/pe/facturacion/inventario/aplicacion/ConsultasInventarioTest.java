@@ -66,7 +66,7 @@ class ConsultasInventarioTest {
         when(almacenes.findById(1L)).thenReturn(Optional.of(pri));
         when(almacenes.findAllById(any())).thenReturn(List.of(pri));
         when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU",
-                AfectacionIgv.GRAVADO, true, new BigDecimal("12"), null, true, null)));
+                AfectacionIgv.GRAVADO, true, new BigDecimal("12"), null, true, null, null, null)));
         compra = conId(Movimiento.entrada(9L, 1L, D1, OperacionInventario.COMPRA, new BigDecimal("10"), new BigDecimal("5"),
                 OrigenMovimiento.COMPRA, 1L, "01 F001-00000001"), 1L);
         merma = conId(Movimiento.salida(9L, 1L, D2, OperacionInventario.MERMAS, new BigDecimal("4"), OrigenMovimiento.AJUSTE, 2L, "AJ-000002"), 2L);
@@ -135,5 +135,25 @@ class ConsultasInventarioTest {
         assertThat(consultas.valorizacion(D2, null).filas()).isEmpty();
         assertThatThrownBy(() -> consultas.valorizacion(null, null)).isInstanceOf(ReglaNegocioException.class);
         assertThatThrownBy(() -> consultas.valorizacion(D2, 3L)).isInstanceOf(NoEncontradoException.class);
+    }
+
+    @Test
+    void valorizacionPorCategoria() {
+        Movimiento otro = conId(Movimiento.entrada(8L, 1L, D1, OperacionInventario.COMPRA, new BigDecimal("2"), new BigDecimal("3"),
+                OrigenMovimiento.COMPRA, 3L, "01 F001-00000002"), 3L);
+        Kardex.recalcular(Saldo.CERO, List.of(otro));
+        when(movimientos.ultimosHasta(D2, null)).thenReturn(List.of(merma, otro));
+        when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(
+                9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null, 4L, "Bebidas"),
+                8L, new ProductoResumen(8L, "CLAVO", "Clavo", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null, null, null)));
+
+        ConsultasInventario.Valorizacion bebidas = consultas.valorizacion(D2, null, new ConsultasInventario.FiltroCategoria.Una(4L));
+        assertThat(bebidas.filas()).singleElement().satisfies(f -> assertThat(f.categoria()).isEqualTo("Bebidas"));
+        assertThat(bebidas.total()).isEqualByComparingTo("30.00");
+        ConsultasInventario.Valorizacion sin = consultas.valorizacion(D2, null, ConsultasInventario.FiltroCategoria.SIN_CATEGORIA);
+        assertThat(sin.filas()).singleElement().satisfies(f -> assertThat(f.producto().codigo()).isEqualTo("CLAVO"));
+        assertThat(sin.total()).isEqualByComparingTo("6.00");
+        assertThat(consultas.valorizacion(D2, null).total()).isEqualByComparingTo("36.00");
+        assertThat(consultas.valorizacion(D2, null, new ConsultasInventario.FiltroCategoria.Una(99L)).filas()).isEmpty();
     }
 }

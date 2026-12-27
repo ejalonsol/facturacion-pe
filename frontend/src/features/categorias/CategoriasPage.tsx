@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useAuth } from '../../auth/AuthContext'
+import { useConfirmacion } from '../../components/Confirmacion'
 import { PaginaMaestro } from '../../components/PaginaMaestro'
 import { Aviso, Campo, Casilla, EstadoActivo, Input, PieFormulario, erroresDeApi } from '../../components/ui'
 import type { Categoria } from '../../lib/types'
@@ -45,6 +46,7 @@ function CategoriaForm({ categoria, onListo }: { categoria: Categoria | null; on
   const [error, setError] = useState<string | null>(null)
   const guardar = useGuardarCategoria(categoria)
   const eliminar = useEliminarCategoria()
+  const { confirmar, dialogo } = useConfirmacion()
   const { register, handleSubmit, setError: marcar, formState: { errors, isSubmitting } } = useForm<Datos>({
     resolver: zodResolver(esquema),
     defaultValues: { nombre: categoria?.nombre ?? '', descripcion: categoria?.descripcion ?? '', activo: categoria?.activo ?? true },
@@ -61,7 +63,13 @@ function CategoriaForm({ categoria, onListo }: { categoria: Categoria | null; on
   })
 
   const borrar = async () => {
-    if (!categoria || !window.confirm(`¿Eliminar la categoría «${categoria.nombre}»?`)) return
+    if (!categoria) return
+    const si = await confirmar({
+      titulo: 'Eliminar categoría',
+      mensaje: <>¿Eliminar la categoría <strong>{categoria.nombre}</strong>? No se puede deshacer. Si tiene productos, no se elimina: desactívala.</>,
+      confirmar: 'Eliminar', peligro: true,
+    })
+    if (!si) return
     setError(null)
     try {
       await eliminar.mutateAsync(categoria.id)
@@ -90,6 +98,7 @@ function CategoriaForm({ categoria, onListo }: { categoria: Categoria | null; on
         </p>
       )}
       <PieFormulario onCancelar={onListo} guardando={isSubmitting} texto={categoria ? 'Guardar cambios' : 'Crear categoría'} />
+      {dialogo}
     </form>
   )
 }

@@ -13,6 +13,15 @@ export function useCategoriasActivas() {
   })
 }
 
+/** Todas las categorías, activas o no (hasta 100), para filtrar informes: una desactivada aún puede tener stock. */
+export function useCategorias() {
+  return useQuery({
+    queryKey: [CLAVE_CATEGORIAS, 'todas'],
+    queryFn: () => listarCategorias('', 0, false, 100),
+    select: (p) => p.content,
+  })
+}
+
 export function useGuardarCategoria(categoria: Categoria | null) {
   const qc = useQueryClient()
   return useMutation({

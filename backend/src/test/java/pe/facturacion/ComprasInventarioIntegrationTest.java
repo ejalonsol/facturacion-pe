@@ -73,18 +73,19 @@ class ComprasInventarioIntegrationTest {
         assertThat(leer("/api/productos/" + gaseosa).get("precioVenta").isNull()).as("sin compras no hay precio").isTrue();
         assertThat(dec(leer("/api/compras/parametros"), "margenVenta")).isEqualByComparingTo("40");
 
-        // --- Compra 1: 10 a S/ 5,90 con IGV → base 50, IGV 9, costo 5; precio propuesto 5,90 × 1,40 = 8,26
+        // --- Compra 1: 10 a S/ 5,00 con IGV → base 42,37, IGV 7,63 (crédito fiscal); el costo es el precio
+        //     con IGV, 5, sin recalcular; precio propuesto 5,00 × 1,40 = 7,00
         JsonNode c1 = body(compra(proveedor, "01", "F001", 1, "2026-12-02", pri, null,
-                "{\"productoId\":%d,\"cantidad\":10,\"precioUnitario\":5.90}".formatted(gaseosa)).andExpect(status().isCreated()));
-        assertThat(dec(c1, "total")).isEqualByComparingTo("59.00");
-        assertThat(dec(c1, "totalBase")).isEqualByComparingTo("50.00");
-        assertThat(dec(c1, "totalIgv")).isEqualByComparingTo("9.00");
+                "{\"productoId\":%d,\"cantidad\":10,\"precioUnitario\":5.00}".formatted(gaseosa)).andExpect(status().isCreated()));
+        assertThat(dec(c1, "total")).isEqualByComparingTo("50.00");
+        assertThat(dec(c1, "totalBase")).isEqualByComparingTo("42.37");
+        assertThat(dec(c1, "totalIgv")).isEqualByComparingTo("7.63");
         assertThat(dec(c1.at("/lineas/0"), "costoUnitario")).isEqualByComparingTo("5");
-        assertThat(dec(leer("/api/productos/" + gaseosa), "precioVenta")).isEqualByComparingTo("8.26");
+        assertThat(dec(leer("/api/productos/" + gaseosa), "precioVenta")).isEqualByComparingTo("7.00");
 
-        // --- Compra 2: 10 a S/ 8,26 (costo 7) con precio de venta escrito a mano, y un servicio sin stock
+        // --- Compra 2: 10 a S/ 7,00 (costo 7) con precio de venta escrito a mano, y un servicio sin stock
         JsonNode c2 = body(compra(proveedor, "01", "F001", 2, "2026-12-05", pri, null,
-                "{\"productoId\":%d,\"cantidad\":10,\"precioUnitario\":8.26,\"precioVenta\":12}".formatted(gaseosa),
+                "{\"productoId\":%d,\"cantidad\":10,\"precioUnitario\":7.00,\"precioVenta\":12}".formatted(gaseosa),
                 "{\"productoId\":%d,\"cantidad\":1,\"precioUnitario\":23.60}".formatted(flete)).andExpect(status().isCreated()));
         assertThat(dec(leer("/api/productos/" + gaseosa), "precioVenta")).isEqualByComparingTo("12");
         assertThat(dec(leer("/api/productos/" + flete), "precioVenta")).isEqualByComparingTo("33.04");
@@ -124,14 +125,14 @@ class ComprasInventarioIntegrationTest {
         JsonNode kDesde = leer("/api/inventario/kardex?productoId=%d&almacenId=%d&desde=2026-12-03&hasta=2026-12-31".formatted(gaseosa, pri));
         assertThat(dec(kDesde.at("/saldoInicial"), "total")).isEqualByComparingTo("80.00");
 
-        // --- Dólares: hace falta el tipo de cambio del día; boleta: el IGV va al costo
+        // --- Dólares: hace falta el tipo de cambio del día; el costo es el precio con IGV en soles
         compra(proveedor, "01", "F002", 1, "2026-12-03", pri, "USD",
-                "{\"productoId\":%d,\"cantidad\":1,\"precioUnitario\":1.18}".formatted(agua)).andExpect(status().isBadRequest());
+                "{\"productoId\":%d,\"cantidad\":1,\"precioUnitario\":1.00}".formatted(agua)).andExpect(status().isBadRequest());
         enviar(post("/api/tipos-cambio"), "{\"fecha\":\"2026-12-03\",\"compra\":3.790,\"venta\":3.800}").andExpect(status().isCreated());
         JsonNode usd = body(compra(proveedor, "01", "F002", 1, "2026-12-03", pri, "USD",
-                "{\"productoId\":%d,\"cantidad\":1,\"precioUnitario\":1.18}".formatted(agua)).andExpect(status().isCreated()));
+                "{\"productoId\":%d,\"cantidad\":1,\"precioUnitario\":1.00}".formatted(agua)).andExpect(status().isCreated()));
         assertThat(dec(usd.at("/lineas/0"), "costoUnitario")).as("1,00 USD × 3,800").isEqualByComparingTo("3.8");
-        assertThat(dec(leer("/api/productos/" + agua), "precioVenta")).as("1,18 × 3,8 × 1,4").isEqualByComparingTo("6.28");
+        assertThat(dec(leer("/api/productos/" + agua), "precioVenta")).as("1,00 × 3,8 × 1,4").isEqualByComparingTo("5.32");
         JsonNode boleta = body(compra(proveedor, "03", "B001", 5, "2026-12-04", pri, null,
                 "{\"productoId\":%d,\"cantidad\":2,\"precioUnitario\":1.18}".formatted(agua)).andExpect(status().isCreated()));
         assertThat(dec(boleta, "totalIgv")).isZero();
@@ -142,6 +143,10 @@ class ComprasInventarioIntegrationTest {
         assertThat(v4.get("filas")).hasSize(2);
         assertThat(dec(v4, "total")).as("gaseosa 80 + agua 3,80 + 2,36").isEqualByComparingTo("86.16");
         assertThat(dec(leer("/api/inventario/valorizacion?fecha=2026-12-26"), "total")).isEqualByComparingTo("156.16");
+        // Por categoría: estos productos no tienen; «ninguna» los trae todos, una categoría cualquiera ninguno
+        assertThat(dec(leer("/api/inventario/valorizacion?fecha=2026-12-26&categoria=ninguna"), "total")).isEqualByComparingTo("156.16");
+        assertThat(leer("/api/inventario/valorizacion?fecha=2026-12-26&categoria=999999").get("filas")).isEmpty();
+        mvc.perform(conEmpresa(get("/api/inventario/valorizacion?fecha=2026-12-26&categoria=abc"), a)).andExpect(status().isBadRequest());
 
         // --- Stock negativo: no se permite
         enviar(post("/api/inventario/ajustes"), """

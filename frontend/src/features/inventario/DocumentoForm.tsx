@@ -129,7 +129,7 @@ export function DocumentoForm({ tipo, onRegistrado, onCancelar }: {
         ))}
         <button type="button" className="btn-sec" onClick={() => setLineas((ls) => [...ls, nueva()])}>+ Agregar producto</button>
         <p className="text-sm text-tenue">
-          {conCosto ? 'Costo unitario en soles, sin IGV. Si lo dejas vacío, entra al costo promedio de esa fecha.'
+          {conCosto ? 'Costo unitario en soles, con IGV. Si lo dejas vacío, entra al costo promedio de esa fecha.'
             : esAjuste ? 'Las salidas se valorizan al costo promedio de esa fecha.'
             : 'La mercadería sale al costo promedio del almacén de origen y entra con ese mismo costo.'}
         </p>

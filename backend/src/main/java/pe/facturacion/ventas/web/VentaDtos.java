@@ -1,5 +1,7 @@
 package pe.facturacion.ventas.web;
 
+import pe.facturacion.common.dominio.MedioPago;
+import pe.facturacion.common.dominio.PagoInmediato;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -21,7 +23,7 @@ import pe.facturacion.ventas.dominio.Cotizacion;
 import pe.facturacion.ventas.dominio.CuotaNueva;
 import pe.facturacion.ventas.dominio.DetalleLinea;
 import pe.facturacion.ventas.dominio.EnvioCorreo;
-import pe.facturacion.ventas.dominio.FormaPago;
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.ventas.dominio.MotivoNotaCredito;
 import pe.facturacion.ventas.dominio.MotivoNotaDebito;
 import pe.facturacion.ventas.dominio.SaldoNotas;
@@ -68,14 +70,19 @@ public final class VentaDtos {
             @Size(max = 300) String observacion,
             Long cotizacionId,
             @NotNull(message = "Agrega al menos un producto") List<@Valid LineaRequest> lineas,
-            @Size(max = 150) String enviarA) {
+            @Size(max = 150) String enviarA,
+            /** Código del catálogo 59 si se cobró al emitirla; vacío si queda pendiente. */
+            String cobroMedio,
+            @Size(max = 40) String cobroNumeroOperacion) {
 
         VentaService.NuevaVenta nueva() {
             return new VentaService.NuevaVenta(CodigoSunat.deCodigo(TipoComprobante.class, tipoComprobante), serie,
                     fechaEmision, clienteId, clienteNombre, monedaDe(moneda),
                     almacenId, formaPagoDe(formaPago),
                     cuotas == null ? List.of() : cuotas.stream().map(c -> new CuotaNueva(c.monto(), c.fechaVencimiento())).toList(),
-                    observacion, cotizacionId, lineas.stream().map(LineaRequest::pedida).toList(), enviarA);
+                    observacion, cotizacionId, lineas.stream().map(LineaRequest::pedida).toList(), enviarA,
+                    cobroMedio == null || cobroMedio.isBlank() ? null
+                            : new PagoInmediato(CodigoSunat.deCodigo(MedioPago.class, cobroMedio), cobroNumeroOperacion));
         }
     }
 
@@ -155,7 +162,7 @@ public final class VentaDtos {
                                 LocalDate hoy, List<SerieDto> series, boolean correoConfigurado,
                                 boolean cuentaDetracciones, List<Opcion> monedas, List<Opcion> afectaciones,
                                 List<MotivoDto> motivosCredito, List<Opcion> motivosDebito,
-                                List<DetraccionTasaDto> detracciones) {}
+                                List<DetraccionTasaDto> detracciones, List<Opcion> mediosPago) {}
 
     /** Catálogo 54 con su porcentaje y umbral en soles, para la vista previa del formulario. */
     public record DetraccionTasaDto(String codigo, String descripcion, BigDecimal porcentaje, BigDecimal umbral) {}

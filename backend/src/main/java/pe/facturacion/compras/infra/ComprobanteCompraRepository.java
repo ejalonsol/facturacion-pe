@@ -1,5 +1,6 @@
 package pe.facturacion.compras.infra;
 
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -16,6 +17,15 @@ public interface ComprobanteCompraRepository extends JpaRepository<ComprobanteCo
 
     boolean existsByProveedorIdAndTipoAndSerieAndNumero(Long proveedorId, TipoComprobanteCompra tipo, String serie,
                                                         int numero);
+
+    /** Para el Registro de Compras: las registradas del rango, con sus líneas. */
+    @Query("""
+            select distinct c from ComprobanteCompra c left join fetch c.lineas
+            where c.estado = pe.facturacion.compras.dominio.EstadoCompra.REGISTRADA
+              and c.fechaEmision between :desde and :hasta
+            order by c.fechaEmision, c.id
+            """)
+    List<ComprobanteCompra> delPeriodo(@Param("desde") LocalDate desde, @Param("hasta") LocalDate hasta);
 
     @Query("""
             select c from ComprobanteCompra c

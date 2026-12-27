@@ -53,14 +53,14 @@ describe('Sidebar', () => {
   it('las opciones pendientes muestran «Próximamente» y no son enlaces', async () => {
     montar('ADMIN')
     await screen.findByRole('heading', { name: 'Hola, Ana' })
-    const tesoreria = grupo('Cobros y pagos')!
-    expect(tesoreria).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(tesoreria)
-    expect(tesoreria).toHaveAttribute('aria-expanded', 'true')
-    const item = menu().getByText('Cobros').parentElement!
+    const admin = grupo('Administración')!
+    expect(admin).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(admin)
+    expect(admin).toHaveAttribute('aria-expanded', 'true')
+    const item = menu().getByText('Facturación electrónica').parentElement!
     expect(item).toHaveAttribute('aria-disabled', 'true')
     expect(within(item).getByText('Próximamente')).toBeInTheDocument()
-    expect(menu().queryByRole('link', { name: /^Cobros/ })).not.toBeInTheDocument()
+    expect(menu().queryByRole('link', { name: /^Facturación electrónica/ })).not.toBeInTheDocument()
   })
 
   it('abre el grupo de la pantalla actual, la marca y recuerda los grupos abiertos', async () => {
@@ -91,5 +91,20 @@ describe('Sidebar', () => {
     expect(oscuro).toHaveAttribute('aria-checked', 'true')
     expect(localStorage.getItem('tema')).toBe('oscuro')
     expect(document.documentElement).toHaveClass('dark')
+  })
+
+  it('la hamburguesa de escritorio oculta y muestra el sidebar, y lo recuerda', async () => {
+    montar('VENDEDOR')
+    await screen.findByRole('heading', { name: 'Hola, Ana' })
+    const lateral = document.getElementById('sidebar')!
+    expect(lateral).toHaveClass('lg:block')
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar menú' }))
+    expect(lateral).not.toHaveClass('lg:block')
+    expect(localStorage.getItem('sidebar.oculto')).toBe('1')
+    const mostrar = screen.getByRole('button', { name: 'Mostrar menú' })
+    expect(mostrar).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(mostrar)
+    expect(lateral).toHaveClass('lg:block')
+    expect(localStorage.getItem('sidebar.oculto')).toBe('0')
   })
 })

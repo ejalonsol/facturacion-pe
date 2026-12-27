@@ -25,6 +25,9 @@ export interface VentaEntrada {
   cotizacionId?: number
   lineas: LineaVentaEntrada[]
   enviarA?: string
+  /** Código del catálogo 59 si se cobró al emitirla (solo al contado). */
+  cobroMedio?: string
+  cobroNumeroOperacion?: string
 }
 
 export interface LineaNotaEntrada {

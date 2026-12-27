@@ -24,7 +24,8 @@ public class CatalogoCompartido {
     /** Lo que otros módulos necesitan saber de un producto. */
     public record ProductoResumen(Long id, String codigo, String descripcion, String unidad,
                                   AfectacionIgv afectacion, boolean controlaStock, BigDecimal stockMinimo,
-                                  BigDecimal precioVenta, boolean activo, CodigoDetraccion detraccion) {}
+                                  BigDecimal precioVenta, boolean activo, CodigoDetraccion detraccion,
+                                  Long categoriaId, String categoria) {}
 
     private final ProductoRepository productos;
 
@@ -36,7 +37,7 @@ public class CatalogoCompartido {
     @Transactional(readOnly = true)
     public Map<Long, ProductoResumen> resumenes(Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();
-        return productos.findAllById(ids).stream()
+        return productos.conCategoria(ids).stream()
                 .map(CatalogoCompartido::resumen)
                 .collect(Collectors.toMap(ProductoResumen::id, Function.identity()));
     }
@@ -51,6 +52,7 @@ public class CatalogoCompartido {
     private static ProductoResumen resumen(Producto p) {
         return new ProductoResumen(p.getId(), p.getCodigo(), p.getDescripcion(), p.getUnidad().codigo(),
                 p.getAfectacion(), p.isControlaStock(), p.getStockMinimo(), p.getPrecioVenta(), p.isActivo(),
-                p.getDetraccion());
+                p.getDetraccion(), p.getCategoria() == null ? null : p.getCategoria().getId(),
+                p.getCategoria() == null ? null : p.getCategoria().getNombre());
     }
 }

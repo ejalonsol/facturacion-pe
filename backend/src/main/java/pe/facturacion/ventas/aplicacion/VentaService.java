@@ -1,5 +1,6 @@
 package pe.facturacion.ventas.aplicacion;
 
+import pe.facturacion.common.dominio.PagoInmediato;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,7 +25,7 @@ import pe.facturacion.ventas.dominio.ComprobanteVenta;
 import pe.facturacion.ventas.dominio.Cotizacion;
 import pe.facturacion.ventas.dominio.CuotaNueva;
 import pe.facturacion.ventas.dominio.EstadoComprobante;
-import pe.facturacion.ventas.dominio.FormaPago;
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.ventas.infra.ComprobanteVentaRepository;
 import pe.facturacion.ventas.infra.CotizacionRepository;
 
@@ -46,7 +47,7 @@ public class VentaService {
     public record NuevaVenta(TipoComprobante tipo, String serie, LocalDate fechaEmision, Long clienteId,
                              String clienteNombre, Moneda moneda, Long almacenId, FormaPago formaPago,
                              List<CuotaNueva> cuotas, String observacion, Long cotizacionId,
-                             List<LineaPedida> lineas, String enviarA) {}
+                             List<LineaPedida> lineas, String enviarA, PagoInmediato cobro) {}
 
     /** Lo que el formulario necesita para calcular y validar igual que el servidor. */
     public record Parametros(BigDecimal tasaIgv, BigDecimal umbralBoletaSinDocumento, int diasEmisionAtrasada,
@@ -130,6 +131,7 @@ public class VentaService {
         ComprobanteVenta v = comprobantes.save(ComprobanteVenta.emitir(cabecera, lineas, n.cuotas(), emisor.cuentaDetracciones()));
         if (cotizacion != null) cotizacion.facturar(v.getId(), calendario.hoy());
         eventos.publishEvent(v.eventoEmision());
+        eventos.publishEvent(v.eventoPorCobrar(n.cobro()));
         if (n.enviarA() != null && !n.enviarA().isBlank()) envios.programar(v, n.enviarA());
         return v;
     }

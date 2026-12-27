@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
 import { BuscadorRemoto } from '../../components/BuscadorRemoto'
+import { EFECTIVO, MedioPago } from '../../components/MedioPago'
 import { Aviso, Campo, Cargando, Encabezado, Input, Select, erroresDeApi } from '../../components/ui'
 import { formatoMoneda, formatoSoles, hoyIso } from '../../lib/formato'
-import type { ProductoFila, Tercero } from '../../lib/types'
+import type { FormaPago, ProductoFila, Tercero } from '../../lib/types'
+import { sumarDias } from '../ventas/calculo'
 import { listarTerceros } from '../terceros/api'
 import { buscarProductos, useAlmacenes } from '../inventario/hooks'
 import { daCreditoFiscal, importesLinea, precioPropuesto, totales } from './calculo'
@@ -31,6 +34,9 @@ export function NuevaCompraPage() {
   const parametros = useParametrosCompra()
   const almacenes = useAlmacenes()
   const registrar = useRegistrarCompra()
+  // Pagar es de Contabilidad: Almacén registra la compra y el pago queda pendiente.
+  const { puede } = useAuth()
+  const paga = puede('CONTADOR')
 
   const [proveedor, setProveedor] = useState<Tercero | null>(null)
   const [tipo, setTipo] = useState('01')
@@ -40,6 +46,10 @@ export function NuevaCompraPage() {
   const [almacenId, setAlmacenId] = useState<number | ''>('')
   const [moneda, setMoneda] = useState('PEN')
   const [observacion, setObservacion] = useState('')
+  const [formaPago, setFormaPago] = useState<FormaPago>('CONTADO')
+  const [vencimiento, setVencimiento] = useState('')
+  const [pagoMedio, setPagoMedio] = useState(paga ? EFECTIVO : '')
+  const [pagoNumero, setPagoNumero] = useState('')
   const [lineas, setLineas] = useState<Linea[]>([lineaVacia()])
   const [error, setError] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -77,6 +87,9 @@ export function NuevaCompraPage() {
       || (l.precioVenta.trim() !== '' && !(num(l.precioVenta) >= 0)))
     if (mala >= 0) return setError(`Revisa la cantidad y los precios del producto ${llenas[mala].producto!.codigo}`)
     if (enDolares && tipoCambio == null) return setError('Registra el tipo de cambio del día para comprar en dólares')
+    const vence = vencimiento || sumarDias(fecha, 30)
+    if (formaPago === 'CREDITO' && vence <= fecha) return setError('Al crédito, el vencimiento es posterior a la fecha de emisión')
+    const pagada = formaPago === 'CONTADO' && paga && pagoMedio !== ''
     setEnviando(true)
     try {
       const c = await registrar.mutateAsync({
@@ -86,6 +99,10 @@ export function NuevaCompraPage() {
           productoId: l.producto!.id, cantidad: num(l.cantidad), precioUnitario: num(l.precio),
           precioVenta: l.precioVenta.trim() === '' ? undefined : num(l.precioVenta),
         })),
+        formaPago,
+        fechaVencimiento: formaPago === 'CREDITO' ? vence : undefined,
+        pagoMedio: pagada ? pagoMedio : undefined,
+        pagoNumeroOperacion: pagada && pagoNumero.trim() ? pagoNumero.trim() : undefined,
       })
       navegar('/compras/comprobantes', { state: { registrada: `${c.tipoDescripcion} ${c.referencia}` } })
     } catch (err) {
@@ -141,6 +158,21 @@ export function NuevaCompraPage() {
             {parametros.data!.monedas.map((m) => <option key={m.codigo} value={m.codigo}>{m.descripcion}</option>)}
           </Select>
         </Campo>
+        <Campo etiqueta="Forma de pago" htmlFor="c_forma">
+          <Select id="c_forma" value={formaPago} onChange={(e) => setFormaPago(e.target.value as FormaPago)}>
+            <option value="CONTADO">Contado</option>
+            <option value="CREDITO">Crédito</option>
+          </Select>
+        </Campo>
+        {formaPago === 'CREDITO' ? (
+          <Campo etiqueta="Vence" htmlFor="c_vence" ayuda="Queda en cuentas por pagar hasta que registres el pago">
+            <Input id="c_vence" type="date" min={sumarDias(fecha, 1)} value={vencimiento || sumarDias(fecha, 30)}
+              onChange={(e) => setVencimiento(e.target.value)} />
+          </Campo>
+        ) : paga ? (
+          <MedioPago id="c_pago" etiqueta="Pagada con" medios={parametros.data!.mediosPago} medio={pagoMedio}
+            numero={pagoNumero} onMedio={setPagoMedio} onNumero={setPagoNumero} pendiente="Pendiente de pago" />
+        ) : null}
         <Campo etiqueta="Observación" htmlFor="c_obs">
           <Input id="c_obs" maxLength={300} value={observacion} onChange={(e) => setObservacion(e.target.value)} />
         </Campo>
@@ -230,7 +262,7 @@ export function NuevaCompraPage() {
           </dl>
         </div>
       </section>
-      {!credito && <div className="mb-4"><Aviso tipo="info">Una boleta no da crédito fiscal: el IGV pagado forma parte del costo.</Aviso></div>}
+      {!credito && <div className="mb-4"><Aviso tipo="info">Una boleta no da crédito fiscal: su IGV no va al Registro de Compras. El costo es el precio con IGV, igual que en una factura.</Aviso></div>}
 
       <div className="flex flex-wrap justify-end gap-2">
         <Link to="/compras/comprobantes" className="btn-sec">Cancelar</Link>

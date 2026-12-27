@@ -143,7 +143,7 @@ class VentasIntegrationTest {
         assertThat(stock(gaseosa)).isEqualByComparingTo("8");
         JsonNode k = leer("/api/inventario/kardex?productoId=%d&almacenId=%d&desde=2026-12-01&hasta=2026-12-31".formatted(gaseosa, pri));
         assertThat(k.at("/filas/1/referencia").asText()).isEqualTo("01 F001-00000001");
-        assertThat(dec(k.at("/filas/1/salida"), "costoUnitario")).isEqualByComparingTo("5");
+        assertThat(dec(k.at("/filas/1/salida"), "costoUnitario")).as("el costo de compra con IGV").isEqualByComparingTo("5.90");
 
         // --- Reglas de cliente y de producto
         venta("01", "F001", persona, "", linea(gaseosa, 1)).andExpect(status().isBadRequest());

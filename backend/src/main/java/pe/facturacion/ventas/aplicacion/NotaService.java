@@ -98,9 +98,11 @@ public class NotaService {
             nota = comprobantes.save(ComprobanteVenta.notaCredito(origen, saldo(origen), n.motivoCredito(), n.sustento(),
                     n.serie(), numero, n.fechaEmision(), pedidas));
             eventos.publishEvent(nota.eventoDevolucion());
+            eventos.publishEvent(nota.eventoCredito());
         } else {
             nota = comprobantes.save(ComprobanteVenta.notaDebito(origen, n.motivoDebito(), n.sustento(), n.serie(), numero,
                     n.fechaEmision(), pedidas));
+            eventos.publishEvent(nota.eventoPorCobrar(null));
         }
         if (n.enviarA() != null && !n.enviarA().isBlank()) envios.programar(nota, n.enviarA());
         return nota;

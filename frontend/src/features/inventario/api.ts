@@ -48,8 +48,9 @@ export const listarMovimientos = (page: number, f: FiltroMovimientos, size = 20)
 export const consultarKardex = (productoId: number, almacenId: number, desde: string, hasta: string) =>
   api<Kardex>('/inventario/kardex', { query: { productoId, almacenId, desde, hasta } })
 
-export const consultarValorizacion = (fecha: string, almacenId: number | null) =>
-  api<Valorizacion>('/inventario/valorizacion', { query: { fecha, almacenId } })
+/** @param categoria '' = todas; 'ninguna' = productos sin categoría; si no, el id de la categoría. */
+export const consultarValorizacion = (fecha: string, almacenId: number | null, categoria = '') =>
+  api<Valorizacion>('/inventario/valorizacion', { query: { fecha, almacenId, categoria: categoria || undefined } })
 
 export const operacionesDeAjuste = () => api<OperacionAjuste[]>('/inventario/operaciones-ajuste')
 

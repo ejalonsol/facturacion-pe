@@ -8,7 +8,7 @@ export const CLAVE_VENTAS = 'ventas'
 export const CLAVE_COTIZACIONES = 'cotizaciones'
 
 /** Lo que cambia al emitir o anular: los comprobantes, el stock, el kardex y las cotizaciones (al facturar una). */
-const AFECTADAS = [CLAVE_VENTAS, CLAVE_COTIZACIONES, 'inventario']
+const AFECTADAS = [CLAVE_VENTAS, CLAVE_COTIZACIONES, 'inventario', 'tesoreria', 'reportes']
 
 export const useParametrosVenta = () =>
   useQuery({ queryKey: [CLAVE_VENTAS, 'parametros'], queryFn: parametrosVenta, staleTime: 30_000 })

@@ -1,5 +1,5 @@
 import { api } from '../../lib/api'
-import type { Compra, CompraFila, Pagina, ParametrosCompra, TipoCambio } from '../../lib/types'
+import type { Compra, CompraFila, FormaPago, Pagina, ParametrosCompra, TipoCambio } from '../../lib/types'
 
 export interface LineaCompraEntrada {
   productoId: number
@@ -19,6 +19,12 @@ export interface CompraEntrada {
   moneda: string
   observacion?: string
   lineas: LineaCompraEntrada[]
+  formaPago: FormaPago
+  /** Solo al crédito. */
+  fechaVencimiento?: string
+  /** Código del catálogo 59 si se pagó al registrarla (solo al contado). */
+  pagoMedio?: string
+  pagoNumeroOperacion?: string
 }
 
 export interface FiltroCompras {

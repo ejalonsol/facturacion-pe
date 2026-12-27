@@ -6,6 +6,7 @@ const parametros = {
   margenVenta: 40, tasaIgv: 0.18,
   tiposComprobante: [{ codigo: '01', descripcion: 'Factura' }, { codigo: '03', descripcion: 'Boleta de venta' }],
   monedas: [{ codigo: 'PEN', descripcion: 'Soles' }, { codigo: 'USD', descripcion: 'Dólares' }],
+  mediosPago: [{ codigo: '008', descripcion: 'Efectivo' }, { codigo: '003', descripcion: 'Transferencia de fondos' }],
 }
 const almacen = { id: 5, codigo: 'PRI', nombre: 'Principal', direccion: null, activo: true, creadoEn: '', version: 0 }
 const proveedor = { id: 7, tipoDocumento: '6', numeroDocumento: '20100070970', nombre: 'Distribuidora SAC', direccion: null,
@@ -59,7 +60,7 @@ describe('Nueva compra', () => {
     const envio = fetch.mock.calls.find(([u, i]) => u === '/api/compras' && i?.method === 'POST')!
     expect(JSON.parse(envio[1]!.body as string)).toMatchObject({
       proveedorId: 7, tipoComprobante: '01', serie: 'F001', numero: 123, almacenId: 5, moneda: 'PEN',
-      lineas: [{ productoId: 9, cantidad: 10, precioUnitario: 5.9, precioVenta: 9.5 }],
+      lineas: [{ productoId: 9, cantidad: 10, precioUnitario: 5.9, precioVenta: 9.5 }], formaPago: 'CONTADO',
     })
   })
 

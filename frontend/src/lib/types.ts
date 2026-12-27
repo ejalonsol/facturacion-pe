@@ -205,7 +205,11 @@ export interface ParametrosCompra {
   tasaIgv: number
   tiposComprobante: Opcion[]
   monedas: Opcion[]
+  /** Catálogo 59: cómo se pagó, si se pagó al registrarla. */
+  mediosPago: Opcion[]
 }
+
+export type FormaPago = 'CONTADO' | 'CREDITO'
 
 export interface CompraFila {
   id: number
@@ -218,6 +222,8 @@ export interface CompraFila {
   moneda: string
   total: number
   estado: 'REGISTRADA' | 'ANULADA'
+  formaPago: FormaPago
+  fechaVencimiento: string
 }
 
 export interface CompraLinea {
@@ -231,7 +237,7 @@ export interface CompraLinea {
   importe: number
   base: number
   igv: number
-  /** En soles y sin el IGV que da crédito fiscal. */
+  /** En soles: el precio de compra con IGV. */
   costoUnitario: number
   /** El que quedó en el producto, con IGV y en soles. */
   precioVenta: number
@@ -261,6 +267,8 @@ export interface Compra {
   lineas: CompraLinea[]
   creadoEn: string
   version: number
+  formaPago: FormaPago
+  fechaVencimiento: string
 }
 
 // --- Inventario ------------------------------------------------------------
@@ -338,7 +346,7 @@ export interface Kardex {
 export interface Valorizacion {
   fecha: string
   almacen: Ref | null
-  filas: { producto: Ref; unidad: string | null; almacen: Ref; cantidad: number; costoPromedio: number; valor: number }[]
+  filas: { producto: Ref; unidad: string | null; categoria: string | null; almacen: Ref; cantidad: number; costoPromedio: number; valor: number }[]
   total: number
 }
 
@@ -410,6 +418,7 @@ export interface ParametrosVenta {
   motivosCredito: MotivoCredito[]
   motivosDebito: Opcion[]
   detracciones: TasaDetraccion[]
+  mediosPago: Opcion[]
 }
 
 export interface ClienteVenta {
@@ -559,4 +568,161 @@ export interface Cotizacion {
   comprobanteId: number | null
   creadoEn: string
   version: number
+}
+
+// --- Cobros y pagos ---------------------------------------------------------
+
+export type TipoCuenta = 'COBRAR' | 'PAGAR'
+export type TipoOperacion = 'COBRO' | 'PAGO'
+
+export interface ParametrosTesoreria {
+  hoy: string
+  mediosPago: Opcion[]
+}
+
+export interface CuentaFila {
+  id: number
+  tipo: TipoCuenta
+  tipoComprobante: string
+  referencia: string
+  terceroDocumento: string | null
+  terceroNombre: string
+  moneda: string
+  fechaEmision: string
+  /** El primer vencimiento con algo pendiente; si está pagada, el último. */
+  vencimiento: string
+  diasVencido: number
+  importe: number
+  abonado: number
+  /** Negativo: saldo a favor del cliente (por una nota de crédito). */
+  saldo: number
+  estado: 'VIGENTE' | 'ANULADA'
+}
+
+export interface Cuenta {
+  cuenta: CuentaFila
+  vencimientos: { numero: number; fecha: string; monto: number; pendiente: number }[]
+  abonos: { tipo: 'COBRO' | 'PAGO' | 'NOTA_CREDITO'; origenId: number; fecha: string; monto: number }[]
+  operaciones: OperacionFila[]
+}
+
+export interface OperacionFila {
+  id: number
+  tipo: TipoOperacion
+  fecha: string
+  terceroDocumento: string | null
+  terceroNombre: string
+  moneda: string
+  medio: string
+  medioDescripcion: string
+  numeroOperacion: string | null
+  total: number
+  estado: 'VIGENTE' | 'ANULADA'
+  /** Registrado al emitir la venta o registrar la compra al contado. */
+  inmediata: boolean
+  comprobantes: string
+}
+
+export interface Operacion {
+  operacion: OperacionFila
+  observacion: string | null
+  motivoAnulacion: string | null
+  aplicaciones: { numero: number; cuentaId: number; referencia: string; monto: number }[]
+  creadoEn: string
+  version: number
+}
+
+export interface Tramos {
+  porVencer: number
+  d1a30: number
+  d31a60: number
+  d61a90: number
+  mas90: number
+  vencido: number
+  total: number
+}
+
+export interface Antiguedad {
+  corte: string
+  filas: { documento: string | null; nombre: string; moneda: string; comprobantes: number; diasMaximoVencido: number; tramos: Tramos }[]
+  totales: { moneda: string; tramos: Tramos }[]
+}
+
+// --- Informes ---------------------------------------------------------------
+
+export interface FilaRegistroVentas {
+  correlativo: number
+  fechaEmision: string
+  fechaVencimiento: string | null
+  tipo: string
+  serie: string
+  numero: number
+  tipoDocumento: string
+  documento: string
+  cliente: string
+  exportacion: number
+  baseGravada: number
+  exonerada: number
+  inafecta: number
+  igv: number
+  total: number
+  moneda: string
+  tipoCambio: number
+  referenciaFecha: string | null
+  referenciaTipo: string | null
+  referenciaSerie: string | null
+  referenciaNumero: number | null
+  estado: 'EMITIDO' | 'ANULADO'
+}
+
+export interface RegistroVentas {
+  periodo: string
+  filas: FilaRegistroVentas[]
+  totales: { exportacion: number; baseGravada: number; exonerada: number; inafecta: number; igv: number; total: number }
+}
+
+export interface FilaRegistroCompras {
+  correlativo: number
+  fechaEmision: string
+  fechaVencimiento: string
+  tipo: string
+  serie: string
+  numero: number
+  tipoDocumento: string
+  documento: string
+  proveedor: string
+  baseGravada: number
+  igv: number
+  noGravada: number
+  total: number
+  moneda: string
+  tipoCambio: number
+}
+
+export interface RegistroCompras {
+  periodo: string
+  filas: FilaRegistroCompras[]
+  totales: { baseGravada: number; igv: number; noGravada: number; total: number }
+}
+
+export interface Monto {
+  moneda: string
+  monto: number
+  cantidad: number
+}
+
+export interface Cartera {
+  pendiente: { moneda: string; total: number; vencido: number }[]
+  principales: { documento: string | null; nombre: string; moneda: string; vencido: number; total: number; diasMaximoVencido: number }[]
+}
+
+/** Cada sección es null si el rol no la puede ver. */
+export interface Resumen {
+  hoy: string
+  ventasHoy: Monto[] | null
+  ventasMes: Monto[] | null
+  cobrosHoy: Monto[] | null
+  porCobrar: Cartera | null
+  pagosHoy: Monto[] | null
+  porPagar: Cartera | null
 }

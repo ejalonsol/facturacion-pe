@@ -21,6 +21,10 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     List<Producto> findByCodigoIn(Collection<String> codigos);
 
+    /** Para los resúmenes que usan otros módulos: con su categoría, sin una consulta por producto. */
+    @Query("select p from Producto p left join fetch p.categoria where p.id in :ids")
+    List<Producto> conCategoria(@Param("ids") Collection<Long> ids);
+
     /** Listado con su categoría en la misma consulta; nunca toca las imágenes. */
     @Query(value = """
             select p from Producto p left join fetch p.categoria c

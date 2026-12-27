@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useConfirmacion } from '../../components/Confirmacion'
 import { Icono } from '../../components/Icono'
 import { Aviso } from '../../components/ui'
 import { reducirImagen, TAMANO_MAXIMO, TIPOS_IMAGEN } from '../../lib/imagenes'
@@ -19,6 +20,7 @@ export function Galeria({ productoId, imagenes, editable }: {
   const [error, setError] = useState<string | null>(null)
   const entrada = useRef<HTMLInputElement>(null)
   const { subir, ordenar, eliminar } = useImagenesProducto(productoId)
+  const { confirmar, dialogo } = useConfirmacion()
   const ocupado = subir.isPending || ordenar.isPending || eliminar.isPending
   const ordenadas = [...imagenes].sort((a, b) => a.orden - b.orden)
   const ids = ordenadas.map((i) => i.id)
@@ -55,8 +57,13 @@ export function Galeria({ productoId, imagenes, editable }: {
     ordenar.mutate(nuevo, { onError: (e) => setError(e.message) })
   }
 
-  const quitar = (img: ImagenProducto) => {
-    if (!window.confirm(`¿Quitar la imagen «${img.nombreArchivo}»?`)) return
+  const quitar = async (img: ImagenProducto) => {
+    const si = await confirmar({
+      titulo: 'Quitar imagen',
+      mensaje: <>¿Quitar la imagen <strong className="break-all">{img.nombreArchivo}</strong> del producto?</>,
+      confirmar: 'Quitar', peligro: true,
+    })
+    if (!si) return
     setError(null)
     eliminar.mutate(img.id, { onError: (e) => setError(e.message) })
   }
@@ -109,6 +116,7 @@ export function Galeria({ productoId, imagenes, editable }: {
           aria-label="Elegir imágenes" tabIndex={-1} onChange={(e) => elegir(e.target.files)} />
       )}
       {!editable && ordenadas.length === 0 && <p className="text-sm text-tenue">Sin imágenes.</p>}
+      {dialogo}
     </section>
   )
 }

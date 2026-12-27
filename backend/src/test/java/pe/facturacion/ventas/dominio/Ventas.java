@@ -1,5 +1,6 @@
 package pe.facturacion.ventas.dominio;
 
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.catalogo.dominio.AfectacionIgv;
 import pe.facturacion.catalogo.dominio.CodigoDetraccion;
 import pe.facturacion.common.dominio.Moneda;

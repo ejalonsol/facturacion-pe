@@ -5,7 +5,7 @@ Aplicación web **local** (se usa en el navegador de la misma PC donde corre), o
 
 El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar **patrones solo donde resuelven un problema concreto** y **evitar antipatrones**. Cada producto puede tener **hasta 3 imágenes en la base de datos (opcionales)** y pertenecer a **una categoría**.
 
-**Estado:** fases 1 a 5 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó la instalación local en la PC (`deploy/`). La fase 3 trajo el sidebar con tema claro/oscuro y los maestros. La fase 4 trajo compras e inventario valorizado (va antes que ventas porque cada compra fija el precio de venta). La fase 5 trajo ventas: cotizaciones, facturas, boletas, notas, PDF y correo. Siguiente: fase 6, cobros, pagos e informes.
+**Estado:** fases 1 a 5 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó la instalación local en la PC (`deploy/`). La fase 3 trajo el sidebar con tema claro/oscuro y los maestros. La fase 4 trajo compras e inventario valorizado (va antes que ventas porque cada compra fija el precio de venta). La fase 5 trajo ventas: cotizaciones, facturas, boletas, notas, PDF y correo. La fase 6 trajo cobros, pagos, antigüedad de saldos, el resumen del día y los registros 14.1 y 8.1 en Excel. Siguiente: fase 7, facturación electrónica.
 
 ## Stack
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (temas claro y oscuro con tokens en variables CSS), TanStack Query, React Router, React Hook Form y Zod.
@@ -200,7 +200,11 @@ facturacion-pe/
   - `stock`: producto × almacén, con cantidad y costo promedio.
   - `movimiento_inventario`: operación (catálogo 12), cantidad, costo unitario, saldos posteriores y documento de origen.
   - `periodo_inventario`: año, mes, cerrado sí/no, quién lo cerró y cuándo.
-- **Tesorería:** `cobro` y `pago`, aplicados a uno o varios comprobantes; saldo pendiente de cada uno.
+- **Tesorería (fase 6):**
+  - `comprobante_compra` gana `forma_pago` (contado o crédito) y `fecha_vencimiento` (hasta 365 días; al contado vence al emitir). Las compras anteriores quedaron al contado.
+  - `cuenta`: una por comprobante (factura, boleta o nota de débito de venta; compra registrada), con tercero, moneda, importe (el neto de detracción en ventas), abonado y estado. `cuenta_vencimiento`: las cuotas, o una sola fecha.
+  - `cuenta_abono`: cobros, pagos y notas de crédito aplicados. Cubren primero el vencimiento más antiguo; una nota de crédito puede dejar saldo a favor.
+  - `operacion_tesoreria` (cobro o pago): fecha, medio de pago (catálogo 59: efectivo, depósito, transferencia, tarjetas, cheque, billetera digital), n.º de operación, total; `operacion_aplicacion`: lo aplicado a cada cuenta, todas del mismo tercero y moneda. Sin caja ni cuentas bancarias (YAGNI).
 
 ### Precisión numérica
 | Dato | Tipo |
@@ -273,7 +277,7 @@ facturacion-pe/
   - Reabrirlo solo puede hacerlo un ADMIN, y queda auditado.
   - Así el kardex ya declarado no cambia.
 - **Stock negativo:** no se permite. Permitirlo por empresa queda pendiente hasta que una empresa lo necesite (YAGNI); hoy una salida o una anulación que lo dejaría negativo se rechaza con el producto, el almacén y la fecha.
-- **Costo de una compra:** en soles, a partir del precio con IGV de cada línea. En una factura, el IGV de un producto gravado es crédito fiscal y no entra al costo; en una boleta (sin crédito fiscal) o en un producto exonerado o inafecto, todo el importe es costo. La afectación se toma del producto.
+- **Costo de una compra:** el precio unitario de compra con IGV, tal como se escribió, pasado a soles con el tipo de cambio; no se recalcula desde la base. Vale para facturas y boletas. **Decisión del usuario (fase 6):** antes, en una factura el costo era la base sin IGV ÷ cantidad, y el redondeo de la base lo desviaba del precio (27 × 0,71 daba 0,601852). El IGV de una factura sigue siendo crédito fiscal en el Registro de Compras 8.1; solo deja de restarse del costo. Los ingresos manuales de inventario también se valorizan con IGV.
 - **Transferencias:** la mercadería sale del almacén de origen al costo promedio y entra al de destino con ese mismo costo. Si un movimiento con fecha anterior cambia ese costo, la entrada en el destino toma el nuevo y ese almacén se recalcula.
 - **Anular** una compra, un ajuste o una transferencia retira sus movimientos y recalcula desde su fecha; se rechaza si deja stock negativo o cae en un mes cerrado.
 - **Cierre:** los meses se cierran en orden (el primero, cualquiera hasta el actual) y solo se reabre el último cerrado, así «cerrado hasta» es siempre un mes.
@@ -364,6 +368,13 @@ Las estimaciones son para una persona a tiempo completo.
    - Cobros y pagos parciales.
    - Dashboard.
    - Registro de Ventas (14.1) y de Compras (8.1); exportación a Excel.
+   - **Hecha.** Decisiones:
+     - Las cuentas las abren y anulan los eventos de ventas y compras, en la misma transacción.
+     - Una venta o compra al contado puede registrarse ya cobrada o pagada (medio y n.º de operación): su cobro o pago queda marcado como «al contado» y se anula con el comprobante. Si hay otros cobros o pagos, el comprobante no se anula hasta anularlos.
+     - Las cuentas se bloquean en orden de id antes de aplicar; un cobro no pasa del saldo ni tiene fecha futura o anterior a la emisión.
+     - Antigüedad por vencimiento: por vencer, 1–30, 31–60, 61–90 y más de 90 días, por tercero y moneda.
+     - Registros en soles (importe × tipo de cambio, `HALF_UP`); las notas de crédito restan y los anulados quedan con importes en cero. En compras, la base gravada de una factura es crédito fiscal; la boleta va como no gravada.
+     - Excel con fastexcel (puerto `GeneradorHoja`), un archivo por mes: `RegistroVentas_{ruc}_{aaaamm}.xlsx`.
 7. **Facturación electrónica SUNAT (~3–4 semanas):**
    - Adaptador de `EmisorElectronico` para un OSE/PSE.
    - UBL 2.1, CDR, resumen diario de boletas y comunicación de baja.

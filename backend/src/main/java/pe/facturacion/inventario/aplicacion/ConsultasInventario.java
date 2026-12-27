@@ -60,10 +60,29 @@ public class ConsultasInventario {
                               Importe saldoInicial, List<FilaKardex> filas, Importe totalEntradas,
                               Importe totalSalidas, Importe saldoFinal) {}
 
-    public record ValorizacionFila(Ref producto, String unidad, Ref almacen, BigDecimal cantidad,
+    /** categoria: el nombre, o null si el producto no tiene. */
+    public record ValorizacionFila(Ref producto, String unidad, String categoria, Ref almacen, BigDecimal cantidad,
                                    BigDecimal costoPromedio, BigDecimal valor) {}
 
     public record Valorizacion(LocalDate fecha, Ref almacen, List<ValorizacionFila> filas, BigDecimal total) {}
+
+    /** Filtro por categoría: todas, los productos sin categoría o una categoría. */
+    public sealed interface FiltroCategoria {
+        FiltroCategoria TODAS = new Todas();
+        FiltroCategoria SIN_CATEGORIA = new SinCategoria();
+
+        boolean incluye(ProductoResumen p);
+
+        record Todas() implements FiltroCategoria {
+            public boolean incluye(ProductoResumen p) { return true; }
+        }
+        record SinCategoria() implements FiltroCategoria {
+            public boolean incluye(ProductoResumen p) { return p != null && p.categoriaId() == null; }
+        }
+        record Una(long id) implements FiltroCategoria {
+            public boolean incluye(ProductoResumen p) { return p != null && p.categoriaId() != null && p.categoriaId() == id; }
+        }
+    }
 
     private final StockRepository stocks;
     private final MovimientoRepository movimientos;
@@ -135,6 +154,10 @@ public class ConsultasInventario {
     }
 
     public Valorizacion valorizacion(LocalDate fecha, Long almacenId) {
+        return valorizacion(fecha, almacenId, FiltroCategoria.TODAS);
+    }
+
+    public Valorizacion valorizacion(LocalDate fecha, Long almacenId, FiltroCategoria categoria) {
         valorizado();
         if (fecha == null) throw new ReglaNegocioException("Indica la fecha");
         Almacen filtro = almacenId == null ? null
@@ -142,10 +165,12 @@ public class ConsultasInventario {
         List<Movimiento> ultimos = movimientos.ultimosHasta(fecha, almacenId).stream()
                 .filter(m -> m.saldo().cantidad().signum() > 0).toList();
         Map<Long, ProductoResumen> productos = catalogo.resumenes(ultimos.stream().map(Movimiento::getProductoId).toList());
+        ultimos = ultimos.stream().filter(m -> categoria.incluye(productos.get(m.getProductoId()))).toList();
         Map<Long, Almacen> alms = almacenes(ultimos.stream().map(Movimiento::getAlmacenId).toList());
         List<ValorizacionFila> filas = ultimos.stream().map(m -> {
             ProductoResumen p = productos.get(m.getProductoId());
-            return new ValorizacionFila(ref(p, m.getProductoId()), p == null ? null : p.unidad(), ref(alms.get(m.getAlmacenId())),
+            return new ValorizacionFila(ref(p, m.getProductoId()), p == null ? null : p.unidad(),
+                    p == null ? null : p.categoria(), ref(alms.get(m.getAlmacenId())),
                     m.saldo().cantidad(), m.saldo().costoPromedio(), dinero(m.saldo().valor()));
         }).toList();
         BigDecimal total = filas.stream().map(ValorizacionFila::valor).reduce(BigDecimal.ZERO, BigDecimal::add);

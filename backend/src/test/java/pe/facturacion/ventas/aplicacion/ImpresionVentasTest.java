@@ -16,7 +16,7 @@ import pe.facturacion.ventas.dominio.ComprobanteVenta;
 import pe.facturacion.ventas.dominio.Cotizacion;
 import pe.facturacion.ventas.dominio.CuotaNueva;
 import pe.facturacion.ventas.dominio.DocumentoImprimible;
-import pe.facturacion.ventas.dominio.FormaPago;
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.ventas.dominio.GeneradorPdf;
 import pe.facturacion.ventas.dominio.LineaNueva;
 import pe.facturacion.ventas.dominio.MotivoNotaCredito;

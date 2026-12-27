@@ -5,6 +5,7 @@ import { CategoriasPage } from './features/categorias/CategoriasPage'
 import { ComprasPage } from './features/compras/ComprasPage'
 import { NuevaCompraPage } from './features/compras/NuevaCompraPage'
 import { EmpresasPage } from './features/empresas/EmpresasPage'
+import { RegistroPage } from './features/informes/RegistroPage'
 import { InicioPage } from './features/inicio/InicioPage'
 import { CierrePage } from './features/inventario/CierrePage'
 import { KardexPage } from './features/inventario/KardexPage'
@@ -13,6 +14,9 @@ import { StockPage } from './features/inventario/StockPage'
 import { ValorizacionPage } from './features/inventario/ValorizacionPage'
 import { ProductosPage } from './features/productos/ProductosPage'
 import { SeriesPage } from './features/series/SeriesPage'
+import { AntiguedadPage } from './features/tesoreria/AntiguedadPage'
+import { CuentasPage } from './features/tesoreria/CuentasPage'
+import { OperacionesPage } from './features/tesoreria/OperacionesPage'
 import { TercerosPage } from './features/terceros/TercerosPage'
 import { TipoCambioPage } from './features/tipoCambio/TipoCambioPage'
 import { UsuariosPage } from './features/usuarios/UsuariosPage'
@@ -92,18 +96,18 @@ export const NAVEGACION: Grupo[] = [
   {
     id: 'tesoreria', texto: 'Cobros y pagos', icono: 'tesoreria',
     opciones: [
-      { ruta: '/tesoreria/por-cobrar', texto: 'Cuentas por cobrar', roles: ['VENDEDOR', 'CONTADOR'], fase: 6 },
-      { ruta: '/tesoreria/por-pagar', texto: 'Cuentas por pagar', roles: ['CONTADOR'], fase: 6 },
-      { ruta: '/tesoreria/cobros', texto: 'Cobros', roles: ['VENDEDOR', 'CONTADOR'], fase: 6 },
-      { ruta: '/tesoreria/pagos', texto: 'Pagos', roles: ['CONTADOR'], fase: 6 },
+      { ruta: '/tesoreria/por-cobrar', texto: 'Cuentas por cobrar', roles: ['VENDEDOR', 'CONTADOR'], pagina: <CuentasPage tipo="COBRAR" /> },
+      { ruta: '/tesoreria/por-pagar', texto: 'Cuentas por pagar', roles: ['CONTADOR'], pagina: <CuentasPage tipo="PAGAR" /> },
+      { ruta: '/tesoreria/cobros', texto: 'Cobros', roles: ['VENDEDOR', 'CONTADOR'], pagina: <OperacionesPage tipo="COBRO" /> },
+      { ruta: '/tesoreria/pagos', texto: 'Pagos', roles: ['CONTADOR'], pagina: <OperacionesPage tipo="PAGO" /> },
     ],
   },
   {
     id: 'informes', texto: 'Informes', icono: 'informes',
     opciones: [
-      { ruta: '/informes/ventas', texto: 'Registro de Ventas 14.1', roles: ['CONTADOR'], fase: 6 },
-      { ruta: '/informes/compras', texto: 'Registro de Compras 8.1', roles: ['CONTADOR'], fase: 6 },
-      { ruta: '/informes/antiguedad', texto: 'Antigüedad de saldos', roles: ['CONTADOR'], fase: 6 },
+      { ruta: '/informes/ventas', texto: 'Registro de Ventas 14.1', roles: ['CONTADOR'], pagina: <RegistroPage registro="ventas" /> },
+      { ruta: '/informes/compras', texto: 'Registro de Compras 8.1', roles: ['CONTADOR'], pagina: <RegistroPage registro="compras" /> },
+      { ruta: '/informes/antiguedad', texto: 'Antigüedad de saldos', roles: ['CONTADOR'], pagina: <AntiguedadPage /> },
     ],
   },
   {

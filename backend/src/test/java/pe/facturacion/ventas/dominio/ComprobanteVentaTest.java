@@ -1,5 +1,6 @@
 package pe.facturacion.ventas.dominio;
 
+import pe.facturacion.common.dominio.FormaPago;
 import org.junit.jupiter.api.Test;
 import pe.facturacion.catalogo.dominio.AfectacionIgv;
 import pe.facturacion.common.dominio.Moneda;

@@ -1,5 +1,9 @@
 package pe.facturacion.compras.web;
 
+import pe.facturacion.common.dominio.FormaPago;
+import pe.facturacion.common.dominio.MedioPago;
+import pe.facturacion.common.dominio.PagoInmediato;
+import pe.facturacion.common.error.ReglaNegocioException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -55,7 +59,12 @@ public class CompraController {
             @NotNull(message = "Elige el almacén") Long almacenId,
             String moneda,
             @Size(max = 300) String observacion,
-            @NotEmpty(message = "Agrega al menos un producto") List<@Valid LineaRequest> lineas) {
+            @NotEmpty(message = "Agrega al menos un producto") List<@Valid LineaRequest> lineas,
+            String formaPago,
+            LocalDate fechaVencimiento,
+            /** Código del catálogo 59 si se pagó al registrarla; vacío si queda pendiente. */
+            String pagoMedio,
+            @Size(max = 40) String pagoNumeroOperacion) {
 
         CompraService.NuevaCompra nueva() {
             return new CompraService.NuevaCompra(proveedorId,
@@ -63,7 +72,18 @@ public class CompraController {
                     almacenId, moneda == null || moneda.isBlank() ? Moneda.SOLES : CodigoSunat.deCodigo(Moneda.class, moneda),
                     observacion, lineas.stream()
                     .map(l -> new CompraService.LineaPedida(l.productoId(), l.cantidad(), l.precioUnitario(), l.precioVenta()))
-                    .toList());
+                    .toList(), formaPagoDe(formaPago), fechaVencimiento,
+                    pagoMedio == null || pagoMedio.isBlank() ? null
+                            : new PagoInmediato(CodigoSunat.deCodigo(MedioPago.class, pagoMedio), pagoNumeroOperacion));
+        }
+    }
+
+    static FormaPago formaPagoDe(String valor) {
+        if (valor == null || valor.isBlank()) return FormaPago.CONTADO;
+        try {
+            return FormaPago.valueOf(valor);
+        } catch (IllegalArgumentException e) {
+            throw new ReglaNegocioException("La forma de pago es CONTADO o CREDITO");
         }
     }
 
@@ -72,15 +92,15 @@ public class CompraController {
     public record Opcion(String codigo, String descripcion) {}
 
     public record ParametrosDto(BigDecimal margenVenta, BigDecimal tasaIgv, List<Opcion> tiposComprobante,
-                                List<Opcion> monedas) {}
+                                List<Opcion> monedas, List<Opcion> mediosPago) {}
 
     public record CompraFila(Long id, LocalDate fechaEmision, String tipoComprobante, String tipoDescripcion,
                              String referencia, String proveedorDocumento, String proveedorNombre, String moneda,
-                             BigDecimal total, String estado) {
+                             BigDecimal total, String estado, String formaPago, LocalDate fechaVencimiento) {
         static CompraFila of(ComprobanteCompra c) {
             return new CompraFila(c.getId(), c.getFechaEmision(), c.getTipo().codigo(), c.getTipo().descripcion(),
                     c.referencia(), c.getProveedorDocumento(), c.getProveedorNombre(), c.getMoneda().codigo(),
-                    c.getTotal(), c.getEstado().name());
+                    c.getTotal(), c.getEstado().name(), c.getFormaPago().name(), c.getFechaVencimiento());
         }
     }
 
@@ -99,13 +119,14 @@ public class CompraController {
                             LocalDate fechaEmision, Long almacenId, String moneda, BigDecimal tipoCambio,
                             BigDecimal totalBase, BigDecimal totalIgv, BigDecimal total, String observacion,
                             String estado, String motivoAnulacion, List<LineaDto> lineas, LocalDateTime creadoEn,
-                            long version) {
+                            long version, String formaPago, LocalDate fechaVencimiento) {
         static CompraDto of(ComprobanteCompra c) {
             return new CompraDto(c.getId(), c.getProveedorId(), c.getProveedorDocumento(), c.getProveedorNombre(),
                     c.getTipo().codigo(), c.getTipo().descripcion(), c.getSerie(), c.getNumero(), c.referencia(),
                     c.getFechaEmision(), c.getAlmacenId(), c.getMoneda().codigo(), c.getTipoCambio(), c.getTotalBase(),
                     c.getTotalIgv(), c.getTotal(), c.getObservacion(), c.getEstado().name(), c.getMotivoAnulacion(),
-                    c.getLineas().stream().map(LineaDto::of).toList(), c.getCreadoEn(), c.getVersion());
+                    c.getLineas().stream().map(LineaDto::of).toList(), c.getCreadoEn(), c.getVersion(),
+                    c.getFormaPago().name(), c.getFechaVencimiento());
         }
     }
 
@@ -118,7 +139,8 @@ public class CompraController {
     @GetMapping("/parametros")
     public ParametrosDto parametros() {
         CompraService.Parametros p = service.parametros();
-        return new ParametrosDto(p.margenVenta(), p.tasaIgv(), opciones(TipoComprobanteCompra.values()), opciones(Moneda.values()));
+        return new ParametrosDto(p.margenVenta(), p.tasaIgv(), opciones(TipoComprobanteCompra.values()), opciones(Moneda.values()),
+                opciones(MedioPago.values()));
     }
 
     @GetMapping

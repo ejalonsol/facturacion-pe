@@ -84,13 +84,13 @@ class CompraServiceTest {
                 new DatosTercero("Distribuidora SAC", null, null, null)), 3L);
         when(proveedores.obtener(3L)).thenReturn(proveedor);
         when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(
-                9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null),
-                8L, new ProductoResumen(8L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, null, false, null)));
+                9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null, null, null),
+                8L, new ProductoResumen(8L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, null, false, null, null, null)));
         when(repo.save(any())).thenAnswer(i -> conId(i.getArgument(0), 50L));
     }
 
     static CompraService.NuevaCompra nueva(Moneda moneda, LocalDate fecha, CompraService.LineaPedida... lineas) {
-        return new CompraService.NuevaCompra(3L, TipoComprobanteCompra.FACTURA, "F001", 1, fecha, 1L, moneda, null, List.of(lineas));
+        return new CompraService.NuevaCompra(3L, TipoComprobanteCompra.FACTURA, "F001", 1, fecha, 1L, moneda, null, List.of(lineas), null, null, null);
     }
 
     static CompraService.LineaPedida linea(long producto, String precio, String venta) {
@@ -120,7 +120,7 @@ class CompraServiceTest {
         assertThatThrownBy(() -> service.registrar(nueva(null, LocalDate.of(2026, 12, 27), linea(9L, "1", null))))
                 .hasMessageContaining("futura");
         assertThatThrownBy(() -> service.registrar(new CompraService.NuevaCompra(null, TipoComprobanteCompra.FACTURA, "F001", 1, DIA, 1L,
-                null, null, List.of(linea(9L, "1", null))))).hasMessageContaining("proveedor");
+                null, null, List.of(linea(9L, "1", null)), null, null, null))).hasMessageContaining("proveedor");
         assertThatThrownBy(() -> service.registrar(nueva(null, DIA))).hasMessageContaining("al menos");
         assertThatThrownBy(() -> service.registrar(nueva(null, DIA, linea(8L, "1", null)))).hasMessageContaining("inactivo");
         assertThatThrownBy(() -> service.registrar(nueva(null, DIA, linea(7L, "1", null)))).isInstanceOf(NoEncontradoException.class);
@@ -136,7 +136,7 @@ class CompraServiceTest {
     @Test
     void anularPublicaLaAnulacion() {
         ComprobanteCompra c = conId(ComprobanteCompra.registrar(
-                new pe.facturacion.compras.dominio.CabeceraCompra(3L, "x", "x", TipoComprobanteCompra.FACTURA, "F001", 1, DIA, 1L, null, null, null),
+                new pe.facturacion.compras.dominio.CabeceraCompra(3L, "x", "x", TipoComprobanteCompra.FACTURA, "F001", 1, DIA, 1L, null, null, null, pe.facturacion.common.dominio.TipoDocumento.RUC, null, null),
                 List.of(new pe.facturacion.compras.dominio.LineaNueva(9L, "G", "G", AfectacionIgv.GRAVADO, true, BigDecimal.ONE, BigDecimal.ONE, null)),
                 BigDecimal.TEN), 50L);
         when(repo.findById(50L)).thenReturn(Optional.of(c));

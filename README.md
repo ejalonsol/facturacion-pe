@@ -17,7 +17,7 @@ El plan completo está en [docs/PLAN.md](docs/PLAN.md).
 | 3. Maestros | Sidebar con todas las opciones y tema claro/oscuro, aislamiento por empresa (`@TenantId`), categorías, productos con hasta 3 imágenes e importación CSV, clientes, proveedores, almacenes, series, tipo de cambio | Hecha |
 | 4. Compras e inventario | Compras (fijan el precio de venta), ajustes, transferencias, stock por almacén, kardex 13.1, valorización a una fecha, cierre mensual | Hecha |
 | 5. Ventas | Cotizaciones, facturas y boletas (contado o crédito en cuotas, detracciones), notas de crédito y débito, PDF con logo, envío por correo, anulación interna | Hecha |
-| 6. Cobros, pagos e informes | Cuentas por cobrar y pagar, registros 14.1 y 8.1, Excel | Pendiente |
+| 6. Cobros, pagos e informes | Compras al crédito con vencimiento, cuentas por cobrar y pagar, cobros y pagos parciales (medio de pago y n.º de operación), antigüedad de saldos, resumen del día, registros 14.1 y 8.1 en Excel | Hecha |
 | 7. Facturación electrónica | UBL 2.1, OSE/PSE, CDR, resumen diario, bajas | Pendiente |
 
 ## Puesta en marcha (Windows, sin Docker)
@@ -84,6 +84,7 @@ el margen de la empresa (40 % por defecto, en Mi empresa), y se puede cambiar al
 El inventario se valoriza a costo promedio ponderado por producto y almacén. Para empezar, registra el
 stock que ya tienes como un ajuste «16 · Saldo inicial» con su costo. Un movimiento con fecha anterior
 recalcula los saldos siguientes; un mes cerrado (Inventario › Cierre de período) ya no admite movimientos.
+El costo de cada compra es su precio unitario con IGV (en soles), en facturas y boletas.
 Ventas ve las cantidades en stock, pero no los costos.
 
 Solo se venden productos con precio, es decir, con al menos una compra. El vendedor emite facturas,
@@ -151,6 +152,10 @@ fijos: solo los tokens del tema, para que el claro y el oscuro funcionen siempre
 | GET `/{id}/pdf` · GET, POST `/{id}/envios` | `/api/ventas/comprobantes` | VENDEDOR, CONTADOR (el envío responde 202: sale después del commit) |
 | GET `/{id}/disponible` · POST `/api/ventas/notas` | `/api/ventas/comprobantes` | CONTADOR |
 | GET, POST · GET `/{id}`, `/{id}/pdf` · POST `/{id}/anulacion` | `/api/ventas/cotizaciones` | VENDEDOR |
+| GET `/parametros` · GET `/cuentas?tipo=COBRAR\|PAGAR` · GET `/cuentas/{id}` · GET `/antiguedad?tipo&corte` | `/api/tesoreria` | Por cobrar: VENDEDOR, CONTADOR · por pagar: CONTADOR |
+| GET, POST `/operaciones` · GET `/operaciones/{id}` · POST `/operaciones/{id}/anulacion` | `/api/tesoreria` | Cobros: VENDEDOR, CONTADOR · pagos: CONTADOR |
+| GET `/resumen` | `/api/reportes` | Autenticado (cada rol recibe solo lo suyo) |
+| GET `/registro-ventas`, `/registro-compras` (`?periodo=AAAA-MM`; `/excel` descarga el .xlsx) | `/api/reportes` | CONTADOR |
 
 El superadministrador y el ADMIN de la empresa pueden todo. Todos los datos de negocio están aislados por
 empresa: un registro de otra empresa responde **404**.
@@ -177,6 +182,9 @@ backend/src/main/java/pe/facturacion/
              escucha los eventos de compras y ventas en la misma transacción
   ventas/    cotizaciones, facturas, boletas y notas; IGV por estrategia (ReglaAfectacionIgv), detracciones,
              PDF (puerto GeneradorPdf, adaptador OpenPDF) y correo después del commit (puerto EnviadorCorreo, SMTP)
+  tesoreria/ cuentas por cobrar y pagar (una por comprobante, abiertas por los eventos de ventas y compras),
+             cobros y pagos aplicados a varias cuentas, antigüedad de saldos
+  reportes/  resumen del día, Registro de Ventas 14.1 y de Compras 8.1 (puerto GeneradorHoja, adaptador fastexcel)
   common/    errores de dominio, Ruc, DocumentoIdentidad, catálogos SUNAT, EntidadBase y EntidadDeEmpresa
              (@TenantId), RepositorioBase (findById filtrado por empresa), ContextoUsuario, manejador de errores
 backend/src/main/resources/db/migration/   migraciones Flyway

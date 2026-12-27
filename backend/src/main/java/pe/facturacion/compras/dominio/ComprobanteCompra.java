@@ -1,5 +1,8 @@
 package pe.facturacion.compras.dominio;
 
+import pe.facturacion.common.dominio.FormaPago;
+import pe.facturacion.common.dominio.PagoInmediato;
+import pe.facturacion.common.dominio.TipoDocumento;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -29,7 +32,8 @@ import java.util.List;
  *   <li>importe = cantidad × precio con IGV, a 2 decimales;</li>
  *   <li>base e IGV: si es una factura y el producto está gravado, base = importe ÷ 1,18 y el IGV es el resto
  *       (crédito fiscal); si no, todo el importe es base;</li>
- *   <li>costo unitario en soles para el kardex = base × tipo de cambio ÷ cantidad, a 6 decimales;</li>
+ *   <li>costo unitario en soles para el kardex = precio de compra con IGV × tipo de cambio, a 6 decimales,
+ *       tal como se escribió (sin separar el IGV, también en facturas);</li>
  *   <li>precio de venta: el que escribió quien compra o el propuesto, precio de compra con IGV en soles
  *       más el margen de la empresa ({@link PrecioVenta}).</li>
  * </ul>
@@ -50,6 +54,16 @@ public class ComprobanteCompra extends EntidadDeEmpresa {
 
     @Column(name = "proveedor_nombre", nullable = false, length = 200)
     private String proveedorNombre;
+
+    @Column(name = "proveedor_tipo_documento", nullable = false, columnDefinition = "char(1)")
+    private TipoDocumento proveedorTipoDocumento;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "forma_pago", nullable = false, length = 8)
+    private FormaPago formaPago;
+
+    @Column(name = "fecha_vencimiento", nullable = false)
+    private LocalDate fechaVencimiento;
 
     @Column(name = "tipo_comprobante", nullable = false, columnDefinition = "char(2)")
     private TipoComprobanteCompra tipo;
@@ -105,6 +119,9 @@ public class ComprobanteCompra extends EntidadDeEmpresa {
         cc.proveedorId = c.proveedorId();
         cc.proveedorDocumento = c.proveedorDocumento();
         cc.proveedorNombre = c.proveedorNombre();
+        cc.proveedorTipoDocumento = c.proveedorTipoDocumento();
+        cc.formaPago = c.formaPago();
+        cc.fechaVencimiento = c.fechaVencimiento();
         cc.tipo = c.tipo();
         cc.serie = c.serie();
         cc.numero = c.numero();
@@ -150,7 +167,7 @@ public class ComprobanteCompra extends EntidadDeEmpresa {
         boolean conCredito = tipo.daCreditoFiscal() && l.afectacion() == AfectacionIgv.GRAVADO;
         BigDecimal base = conCredito ? importe.divide(UNO_MAS_IGV, 2, RoundingMode.HALF_UP) : importe;
         BigDecimal igv = importe.subtract(base);
-        BigDecimal costo = base.multiply(tipoCambio).divide(l.cantidad(), 6, RoundingMode.HALF_UP);
+        BigDecimal costo = l.precioUnitario().multiply(tipoCambio).setScale(6, RoundingMode.HALF_UP);
         return new LineaCompra.Importes(importe, base, igv, costo);
     }
 
@@ -173,7 +190,23 @@ public class ComprobanteCompra extends EntidadDeEmpresa {
                         .toList());
     }
 
+    /**
+     * Lo que tesorería registra como cuenta por pagar.
+     *
+     * @param pago si se pagó al registrarla (solo al contado); null si queda pendiente
+     */
+    public CompraPorPagar eventoPorPagar(PagoInmediato pago) {
+        if (pago != null && formaPago == FormaPago.CREDITO) {
+            throw new ReglaNegocioException("Una compra al crédito no se paga al registrarla: registra el pago cuando lo hagas");
+        }
+        return new CompraPorPagar(getId(), tipo.codigo(), referencia(), proveedorId, proveedorTipoDocumento,
+                proveedorDocumento, proveedorNombre, moneda, fechaEmision, fechaVencimiento, total, pago);
+    }
+
     public Long getProveedorId() { return proveedorId; }
+    public TipoDocumento getProveedorTipoDocumento() { return proveedorTipoDocumento; }
+    public FormaPago getFormaPago() { return formaPago; }
+    public LocalDate getFechaVencimiento() { return fechaVencimiento; }
     public String getProveedorDocumento() { return proveedorDocumento; }
     public String getProveedorNombre() { return proveedorNombre; }
     public TipoComprobanteCompra getTipo() { return tipo; }

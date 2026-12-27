@@ -1,5 +1,7 @@
 package pe.facturacion.compras.aplicacion;
 
+import pe.facturacion.common.dominio.FormaPago;
+import pe.facturacion.common.dominio.PagoInmediato;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,9 +48,14 @@ public class CompraService {
     /** Línea pedida: precioVenta null = el propuesto con el margen de la empresa. */
     public record LineaPedida(Long productoId, BigDecimal cantidad, BigDecimal precioUnitario, BigDecimal precioVenta) {}
 
+    /**
+     * @param formaPago null = al contado
+     * @param pago si se pagó al registrarla (solo al contado); null si queda pendiente
+     */
     public record NuevaCompra(Long proveedorId, TipoComprobanteCompra tipo, String serie, Integer numero,
                               LocalDate fechaEmision, Long almacenId, Moneda moneda, String observacion,
-                              List<LineaPedida> lineas) {}
+                              List<LineaPedida> lineas, FormaPago formaPago, LocalDate fechaVencimiento,
+                              PagoInmediato pago) {}
 
     /** Lo que el formulario necesita para proponer el precio de venta igual que el servidor. */
     public record Parametros(BigDecimal margenVenta, BigDecimal tasaIgv) {}
@@ -108,13 +115,14 @@ public class CompraService {
         Moneda moneda = n.moneda() == null ? Moneda.SOLES : n.moneda();
         CabeceraCompra cabecera = new CabeceraCompra(p.getId(), p.getDocumento().numero(), p.getNombre(), n.tipo(),
                 n.serie(), n.numero(), n.fechaEmision(), n.almacenId(), moneda, tipoCambio(moneda, n.fechaEmision()),
-                n.observacion());
+                n.observacion(), p.getDocumento().tipo(), n.formaPago(), n.fechaVencimiento());
         if (compras.existsByProveedorIdAndTipoAndSerieAndNumero(p.getId(), cabecera.tipo(), cabecera.serie(), cabecera.numero())) {
             throw new ConflictoException("Ese comprobante del proveedor ya está registrado");
         }
         ComprobanteCompra c = compras.save(ComprobanteCompra.registrar(cabecera, lineas(n.lineas()), empresas.margenVenta(empresaId)));
         for (LineaCompra l : c.getLineas()) catalogo.fijarPrecioVenta(l.getProductoId(), l.getPrecioVenta());
         eventos.publishEvent(c.evento());
+        eventos.publishEvent(c.eventoPorPagar(n.pago()));
         return c;
     }
 

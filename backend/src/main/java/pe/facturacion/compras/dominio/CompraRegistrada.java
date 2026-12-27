@@ -13,6 +13,6 @@ import java.util.List;
 public record CompraRegistrada(Long compraId, Long almacenId, LocalDate fecha, String referencia,
                                List<Entrada> entradas) {
 
-    /** @param costoUnitario en soles, sin el IGV que es crédito fiscal */
+    /** @param costoUnitario en soles, el precio de compra con IGV */
     public record Entrada(Long productoId, BigDecimal cantidad, BigDecimal costoUnitario) {}
 }

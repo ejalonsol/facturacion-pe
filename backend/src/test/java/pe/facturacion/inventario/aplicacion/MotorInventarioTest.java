@@ -75,7 +75,7 @@ class MotorInventarioTest {
             for (Object id : (Collection<?>) i.getArgument(0)) {
                 long p = (Long) id;
                 if (p == GAS || p == SERV) r.put(p, new ProductoResumen(p, p == GAS ? "GAS-500" : "FLETE", "x", "NIU",
-                        AfectacionIgv.GRAVADO, p == GAS, null, null, true, null));
+                        AfectacionIgv.GRAVADO, p == GAS, null, null, true, null, null, null));
             }
             return r;
         });

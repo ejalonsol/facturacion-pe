@@ -7,19 +7,32 @@ import { Icono } from './Icono'
 import { Sidebar } from './Sidebar'
 
 const CLAVE_CONTRAIDO = 'sidebar.contraido'
+const CLAVE_OCULTO = 'sidebar.oculto'
+
+const leer = (clave: string) => {
+  try { return localStorage.getItem(clave) === '1' } catch { return false }
+}
+const guardar = (clave: string, v: boolean) => {
+  try { localStorage.setItem(clave, v ? '1' : '0') } catch { /* solo se pierde la preferencia */ }
+}
 
 export function Layout({ grupos }: { grupos: Grupo[] }) {
   const { usuario, empresas, empresa, cambiarEmpresa } = useAuth()
   const loc = useLocation()
-  const [contraido, setContraido] = useState(() => {
-    try { return localStorage.getItem(CLAVE_CONTRAIDO) === '1' } catch { return false }
-  })
+  const [contraido, setContraido] = useState(() => leer(CLAVE_CONTRAIDO))
+  // En escritorio, la hamburguesa de la barra superior oculta o muestra el sidebar entero.
+  const [oculto, setOculto] = useState(() => leer(CLAVE_OCULTO))
   const [menuMovil, setMenuMovil] = useState(false)
   const botonMenu = useRef<HTMLButtonElement>(null)
 
   const contraer = (v: boolean) => {
     setContraido(v)
-    try { localStorage.setItem(CLAVE_CONTRAIDO, v ? '1' : '0') } catch { /* solo se pierde la preferencia */ }
+    guardar(CLAVE_CONTRAIDO, v)
+  }
+
+  const alternarOculto = () => {
+    setOculto(!oculto)
+    guardar(CLAVE_OCULTO, !oculto)
   }
 
   const cerrarMenu = () => {
@@ -39,8 +52,9 @@ export function Layout({ grupos }: { grupos: Grupo[] }) {
   if (usuario?.debeCambiarClave && loc.pathname !== '/perfil') return <Navigate to="/perfil" replace />
 
   return (
-    <div className={`min-h-screen lg:grid print:block ${contraido ? 'lg:grid-cols-[68px_minmax(0,1fr)]' : 'lg:grid-cols-[264px_minmax(0,1fr)]'}`}>
-      <aside className="hidden border-r border-borde bg-panel lg:sticky lg:top-0 lg:block lg:h-screen print:!hidden">
+    <div className={`min-h-screen lg:grid print:block ${oculto ? 'lg:grid-cols-[minmax(0,1fr)]'
+      : contraido ? 'lg:grid-cols-[68px_minmax(0,1fr)]' : 'lg:grid-cols-[264px_minmax(0,1fr)]'}`}>
+      <aside id="sidebar" className={`hidden border-r border-borde bg-panel lg:sticky lg:top-0 lg:h-screen print:!hidden ${oculto ? '' : 'lg:block'}`}>
         <Sidebar grupos={grupos} contraido={contraido} onContraer={contraer} movil={false} onCerrar={cerrarMenu} />
       </aside>
 
@@ -55,12 +69,17 @@ export function Layout({ grupos }: { grupos: Grupo[] }) {
       )}
 
       <div className="min-w-0">
-        {/* Barra superior: menú (móvil), empresa activa y rol */}
+        {/* Barra superior: menú (abre el panel en móvil; oculta o muestra el sidebar en escritorio), empresa activa y rol */}
         <header className="sticky top-0 z-20 border-b border-borde bg-fondo/85 backdrop-blur print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button ref={botonMenu} type="button" className="btn-ghost px-2 lg:hidden" aria-label="Abrir menú"
                 aria-expanded={menuMovil} onClick={() => setMenuMovil(true)}>
+                <Icono nombre="menu" />
+              </button>
+              <button type="button" className="btn-ghost hidden px-2 lg:inline-flex" aria-controls="sidebar"
+                aria-label={oculto ? 'Mostrar menú' : 'Ocultar menú'} title={oculto ? 'Mostrar menú' : 'Ocultar menú'}
+                aria-expanded={!oculto} onClick={alternarOculto}>
                 <Icono nombre="menu" />
               </button>
               {empresas.length > 0 ? (

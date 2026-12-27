@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { EFECTIVO, MedioPago } from '../../components/MedioPago'
 import { Aviso, Campo, Cargando, Casilla, Encabezado, Input, Select, erroresDeApi } from '../../components/ui'
 import { formatoMoneda, formatoSoles } from '../../lib/formato'
 import type { Cotizacion, ProductoFila, Tercero } from '../../lib/types'
@@ -45,6 +46,8 @@ export function NuevaVentaPage() {
   const [formaPago, setFormaPago] = useState<'CONTADO' | 'CREDITO'>('CONTADO')
   const [cuotas, setCuotas] = useState<CuotaEditable[]>([])
   const [observacion, setObservacion] = useState('')
+  const [cobroMedio, setCobroMedio] = useState(EFECTIVO)
+  const [cobroNumero, setCobroNumero] = useState('')
   const [enviar, setEnviar] = useState(false)
   const [correo, setCorreo] = useState('')
   const [lineas, setLineas] = useState<LineaEditable[]>([lineaVacia()])
@@ -145,6 +148,8 @@ export function NuevaVentaPage() {
           precioUnitario: l.precio.trim() === '' ? undefined : num(l.precio),
         })),
         enviarA: enviar ? correo.trim() : undefined,
+        cobroMedio: formaPago === 'CONTADO' && cobroMedio !== '' ? cobroMedio : undefined,
+        cobroNumeroOperacion: formaPago === 'CONTADO' && cobroMedio !== '' && cobroNumero.trim() ? cobroNumero.trim() : undefined,
       })
       navegar('/ventas/comprobantes', { state: { emitida: `${v.tipoDescripcion} ${v.referencia}`, id: v.id } })
     } catch (err) {
@@ -205,6 +210,10 @@ export function NuevaVentaPage() {
               <option value="CREDITO">Crédito (en cuotas)</option>
             </Select>
           </Campo>
+          {formaPago === 'CONTADO' && (
+            <MedioPago id="v_cobro" etiqueta="Cobrada con" medios={parametros.data!.mediosPago} medio={cobroMedio}
+              numero={cobroNumero} onMedio={setCobroMedio} onNumero={setCobroNumero} pendiente="Pendiente de cobro" />
+          )}
           <div className="md:col-span-2">
             <Campo etiqueta="Observación" htmlFor="v_obs">
               <Input id="v_obs" maxLength={300} value={observacion} onChange={(e) => setObservacion(e.target.value)} />

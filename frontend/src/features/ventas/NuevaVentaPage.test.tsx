@@ -7,6 +7,7 @@ const parametros = {
   series: [{ tipoComprobante: '01', serie: 'F001', siguiente: 8 }, { tipoComprobante: '03', serie: 'B001', siguiente: 2 }],
   correoConfigurado: true, cuentaDetracciones: true,
   monedas: [{ codigo: 'PEN', descripcion: 'Soles' }, { codigo: 'USD', descripcion: 'Dólares' }],
+  mediosPago: [{ codigo: '008', descripcion: 'Efectivo' }, { codigo: '003', descripcion: 'Transferencia de fondos' }],
   afectaciones: [{ codigo: '10', descripcion: 'Gravado' }], motivosCredito: [], motivosDebito: [],
   detracciones: [{ codigo: '022', descripcion: 'Otros servicios empresariales', porcentaje: 12, umbral: 700 }],
 }
@@ -65,6 +66,7 @@ describe('Nueva factura o boleta', () => {
     expect(enviado(fetch)).toMatchObject({
       tipoComprobante: '01', serie: 'F001', fechaEmision: '2026-12-15', clienteId: 7, moneda: 'PEN', almacenId: 5,
       formaPago: 'CONTADO', lineas: [{ productoId: 9, cantidad: 2 }], enviarA: 'compras@cliente.pe',
+      cobroMedio: '008',
     })
     expect(enviado(fetch).lineas[0].precioUnitario).toBeUndefined()
   })
@@ -107,5 +109,6 @@ describe('Nueva factura o boleta', () => {
     fireEvent.click(screen.getByRole('button', { name: /Emitir factura/ }))
     await screen.findByText(/Se emitió/)
     expect(enviado(fetch)).toMatchObject({ formaPago: 'CREDITO', cuotas: [{ monto: 1038, fechaVencimiento: '2027-01-14' }] })
+    expect(enviado(fetch).cobroMedio).toBeUndefined()
   })
 })

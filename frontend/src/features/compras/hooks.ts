@@ -3,8 +3,8 @@ import { anularCompra, obtenerCompra, parametrosCompra, registrarCompra, tipoCam
 
 export const CLAVE_COMPRAS = 'compras'
 
-/** Lo que cambia con una compra: el listado, el stock, el kardex y el precio de los productos. */
-const AFECTADAS = [CLAVE_COMPRAS, 'inventario', 'productos']
+/** Lo que cambia con una compra: el listado, el stock, el kardex, el precio de los productos y lo por pagar. */
+const AFECTADAS = [CLAVE_COMPRAS, 'inventario', 'productos', 'tesoreria', 'reportes']
 
 export const useParametrosCompra = () =>
   useQuery({ queryKey: [CLAVE_COMPRAS, 'parametros'], queryFn: parametrosCompra, staleTime: 60_000 })

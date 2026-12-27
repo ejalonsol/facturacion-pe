@@ -1,5 +1,6 @@
 package pe.facturacion.compras.dominio;
 
+import pe.facturacion.common.dominio.TipoDocumento;
 import org.junit.jupiter.api.Test;
 import pe.facturacion.catalogo.dominio.AfectacionIgv;
 import pe.facturacion.common.dominio.Moneda;
@@ -21,7 +22,7 @@ class ComprobanteCompraTest {
 
     static CabeceraCompra cabecera(TipoComprobanteCompra tipo, Moneda moneda, String tc) {
         return new CabeceraCompra(1L, "20100070970", "Distribuidora SAC", tipo, " f001 ", 123, DIA, 3L, moneda,
-                tc == null ? null : new BigDecimal(tc), null);
+                tc == null ? null : new BigDecimal(tc), null, TipoDocumento.RUC, null, null);
     }
 
     static LineaNueva linea(AfectacionIgv af, boolean stock, String cant, String precio, String venta) {
@@ -30,7 +31,7 @@ class ComprobanteCompraTest {
     }
 
     @Test
-    void facturaGravadaSeparaElIgvDelCosto() {
+    void facturaGravadaSeparaElIgvPeroElCostoLoIncluye() {
         ComprobanteCompra c = ComprobanteCompra.registrar(cabecera(TipoComprobanteCompra.FACTURA, null, null),
                 List.of(linea(AfectacionIgv.GRAVADO, true, "10", "5.90", null)), MARGEN);
         assertThat(c.getSerie()).isEqualTo("F001");
@@ -40,7 +41,7 @@ class ComprobanteCompraTest {
         assertThat(c.getTotalBase()).isEqualByComparingTo("50.00");
         assertThat(c.getTotalIgv()).isEqualByComparingTo("9.00");
         LineaCompra l = c.getLineas().get(0);
-        assertThat(l.getCostoUnitario()).isEqualByComparingTo("5");
+        assertThat(l.getCostoUnitario()).as("el precio con IGV, sin recalcular").isEqualByComparingTo("5.90");
         assertThat(l.getPrecioVenta()).as("5,90 × 1,40").isEqualByComparingTo("8.26");
         assertThat(l.getImporte()).isEqualByComparingTo("59");
         assertThat(l.getBase()).isEqualByComparingTo("50");
@@ -71,9 +72,18 @@ class ComprobanteCompraTest {
         ComprobanteCompra c = ComprobanteCompra.registrar(cabecera(TipoComprobanteCompra.FACTURA, Moneda.DOLARES, "3.8"),
                 List.of(linea(AfectacionIgv.GRAVADO, true, "1", "1.18", null)), MARGEN);
         assertThat(c.getTotal()).as("el total queda en dólares").isEqualByComparingTo("1.18");
-        assertThat(c.getLineas().get(0).getCostoUnitario()).isEqualByComparingTo("3.8");
+        assertThat(c.getLineas().get(0).getCostoUnitario()).as("1,18 × 3,8").isEqualByComparingTo("4.484");
         assertThat(c.getLineas().get(0).getPrecioVenta()).isEqualByComparingTo("6.28");
         assertThatThrownBy(() -> cabecera(TipoComprobanteCompra.FACTURA, Moneda.DOLARES, null)).hasMessageContaining("tipo de cambio");
+    }
+
+    @Test
+    void elCostoNoSeDesviaPorElRedondeoDeLaBase() {
+        // 27 × 0,71 = 19,17 → base 16,25; antes el costo salía 16,25 ÷ 27 = 0,601852
+        ComprobanteCompra c = ComprobanteCompra.registrar(cabecera(TipoComprobanteCompra.FACTURA, null, null),
+                List.of(linea(AfectacionIgv.GRAVADO, true, "27", "0.71", null)), MARGEN);
+        assertThat(c.getTotalBase()).isEqualByComparingTo("16.25");
+        assertThat(c.getLineas().get(0).getCostoUnitario()).isEqualByComparingTo("0.71");
     }
 
     @Test
@@ -95,7 +105,7 @@ class ComprobanteCompraTest {
         assertThat(e.referencia()).isEqualTo("01 F001-00000123");
         assertThat(e.entradas()).singleElement().satisfies(en -> {
             assertThat(en.productoId()).isEqualTo(9L);
-            assertThat(en.costoUnitario()).isEqualByComparingTo("5");
+            assertThat(en.costoUnitario()).isEqualByComparingTo("5.90");
         });
         assertThat(c.getLineas()).hasSize(2);
         assertThat(c.getLineas().get(1).isControlaStock()).isFalse();
@@ -121,15 +131,15 @@ class ComprobanteCompraTest {
     @Test
     void validaLaCabecera() {
         TipoComprobanteCompra f = TipoComprobanteCompra.FACTURA;
-        assertThatThrownBy(() -> new CabeceraCompra(null, "", "", f, "F001", 1, DIA, 1L, null, null, null)).hasMessageContaining("proveedor");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", null, "F001", 1, DIA, 1L, null, null, null)).hasMessageContaining("tipo");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F-1", 1, DIA, 1L, null, null, null)).hasMessageContaining("4 letras");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 0, DIA, 1L, null, null, null)).hasMessageContaining("número");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", null, DIA, 1L, null, null, null)).hasMessageContaining("número");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, null, 1L, null, null, null)).hasMessageContaining("fecha");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, null, null, null, null)).hasMessageContaining("almacén");
-        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, 1L, null, null, "x".repeat(301))).hasMessageContaining("300");
-        assertThat(new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, 1L, null, null, "  nota ").observacion()).isEqualTo("nota");
+        assertThatThrownBy(() -> new CabeceraCompra(null, "", "", f, "F001", 1, DIA, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("proveedor");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", null, "F001", 1, DIA, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("tipo");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F-1", 1, DIA, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("4 letras");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 0, DIA, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("número");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", null, DIA, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("número");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, null, 1L, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("fecha");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, null, null, null, null, TipoDocumento.RUC, null, null)).hasMessageContaining("almacén");
+        assertThatThrownBy(() -> new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, 1L, null, null, "x".repeat(301), TipoDocumento.RUC, null, null)).hasMessageContaining("300");
+        assertThat(new CabeceraCompra(1L, "", "", f, "F001", 1, DIA, 1L, null, null, "  nota ", TipoDocumento.RUC, null, null).observacion()).isEqualTo("nota");
         assertThat(TipoComprobanteCompra.FACTURA.daCreditoFiscal()).isTrue();
         assertThat(TipoComprobanteCompra.BOLETA.daCreditoFiscal()).isFalse();
         assertThat(new TipoComprobanteCompra.Conversor().convertToEntityAttribute("03")).isEqualTo(TipoComprobanteCompra.BOLETA);

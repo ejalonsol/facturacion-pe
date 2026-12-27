@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import { nombreRol } from '../../lib/types'
 import { Aviso, Etiqueta } from '../../components/ui'
+import { ResumenDelDia } from './ResumenDelDia'
 
 const FASES = [
   { n: 'Base', d: 'Usuarios, empresas y roles', hecho: true },
@@ -9,7 +10,7 @@ const FASES = [
   { n: 'Maestros', d: 'Clientes, proveedores, productos, almacenes y series', hecho: true },
   { n: 'Compras e inventario', d: 'Fijan el precio de venta; kardex valorizado a costo promedio', hecho: true },
   { n: 'Ventas', d: 'Facturas, boletas, notas, PDF y envío por email', hecho: true },
-  { n: 'Cobros, pagos e informes', d: 'Cuentas por cobrar y pagar, registros de ventas y compras' },
+  { n: 'Cobros, pagos e informes', d: 'Cuentas por cobrar y pagar, registros de ventas y compras', hecho: true },
   { n: 'Facturación electrónica', d: 'Envío a SUNAT vía OSE/PSE' },
 ]
 
@@ -40,6 +41,8 @@ export function InicioPage() {
           )}
         </div>
       )}
+
+      {empresa && <ResumenDelDia />}
 
       <section className="mt-8">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">

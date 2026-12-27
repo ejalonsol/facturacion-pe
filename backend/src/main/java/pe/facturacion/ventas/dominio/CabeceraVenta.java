@@ -1,5 +1,6 @@
 package pe.facturacion.ventas.dominio;
 
+import pe.facturacion.common.dominio.FormaPago;
 import pe.facturacion.common.dominio.Moneda;
 import pe.facturacion.empresa.dominio.TipoComprobante;
 
