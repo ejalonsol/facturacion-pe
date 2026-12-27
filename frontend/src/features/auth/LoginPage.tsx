@@ -39,14 +39,14 @@ export function LoginPage() {
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.35]"
           style={{
-            backgroundImage: 'linear-gradient(#25303d 1px, transparent 1px), linear-gradient(90deg, #25303d 1px, transparent 1px)',
+            backgroundImage: 'linear-gradient(rgb(var(--borde)) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--borde)) 1px, transparent 1px)',
             backgroundSize: '48px 48px',
             maskImage: 'radial-gradient(ellipse at 30% 40%, black 20%, transparent 75%)',
           }}
           aria-hidden="true"
         />
         <div className="relative flex items-center gap-3">
-          <span className="grid h-9 w-9 place-items-center rounded-md bg-marca font-bold text-[#04140d]">F</span>
+          <span className="grid h-9 w-9 place-items-center rounded-md bg-marca font-bold text-sobre-marca">F</span>
           <span className="text-lg font-semibold tracking-tight">Facturación</span>
         </div>
         <div className="relative max-w-lg">
@@ -65,7 +65,7 @@ export function LoginPage() {
       <section className="flex items-center justify-center p-6">
         <form onSubmit={enviar} noValidate className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="grid h-9 w-9 place-items-center rounded-md bg-marca font-bold text-[#04140d]">F</span>
+            <span className="grid h-9 w-9 place-items-center rounded-md bg-marca font-bold text-sobre-marca">F</span>
             <span className="text-lg font-semibold">Facturación</span>
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h2>

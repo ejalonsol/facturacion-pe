@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useQueryClient } from '@tanstack/react-query'
 import { onSesionCaducada, renovarSesion, setAccessToken, setEmpresaActivaApi } from '../lib/api'
 import { cerrarSesion, iniciarSesion, sesionActual } from '../features/auth/api'
-import type { EmpresaAcceso, Sesion, UsuarioSesion } from '../lib/types'
+import type { EmpresaAcceso, Rol, Sesion, UsuarioSesion } from '../lib/types'
 
 const CLAVE_EMPRESA = 'empresaActiva'
 
@@ -13,6 +13,11 @@ interface AuthState {
   empresa: EmpresaAcceso | null
   /** Superadministrador o ADMIN de la empresa activa. */
   esAdmin: boolean
+  /**
+   * Tiene alguno de esos roles en la empresa activa. El superadministrador y el ADMIN siempre cumplen.
+   * Solo decide qué se muestra: los permisos los comprueba el backend.
+   */
+  puede: (...roles: Rol[]) => boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   cambiarEmpresa: (id: number) => void
@@ -93,11 +98,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [elegirEmpresa, qc])
 
   const empresa = empresas.find((e) => e.id === empresaId) ?? null
-  const valor = useMemo<AuthState>(() => ({
-    estado, usuario, empresas, empresa,
-    esAdmin: !!usuario?.superadmin || empresa?.rol === 'ADMIN',
-    login, logout, cambiarEmpresa, recargar,
-  }), [estado, usuario, empresas, empresa, login, logout, cambiarEmpresa, recargar])
+  const valor = useMemo<AuthState>(() => {
+    const esAdmin = !!usuario?.superadmin || empresa?.rol === 'ADMIN'
+    return {
+      estado, usuario, empresas, empresa, esAdmin,
+      puede: (...roles: Rol[]) => esAdmin || (!!empresa && roles.includes(empresa.rol)),
+      login, logout, cambiarEmpresa, recargar,
+    }
+  }, [estado, usuario, empresas, empresa, login, logout, cambiarEmpresa, recargar])
 
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>
 }

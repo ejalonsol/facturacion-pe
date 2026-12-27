@@ -7,7 +7,7 @@ import { useGuardarEmpresa } from './hooks'
 
 const empresa: Empresa = {
   id: 7, ruc: '20131312955', razonSocial: 'Andina SAC', nombreComercial: null, direccion: null,
-  ubigeo: null, email: null, telefono: null, activo: true, creadoEn: '2026-01-01T00:00:00', version: 3,
+  ubigeo: null, email: null, telefono: null, cuentaDetracciones: null, margenVenta: 40, activo: true, creadoEn: '2026-01-01T00:00:00', version: 3,
 }
 
 function envoltorio() {

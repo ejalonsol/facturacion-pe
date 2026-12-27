@@ -46,6 +46,10 @@ interface Opciones {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   query?: Query
+  /** Envío multipart (imágenes, CSV). El navegador pone el Content-Type con su separador. */
+  archivo?: FormData
+  /** 'blob' para descargar un archivo binario, como una imagen. */
+  respuesta?: 'json' | 'blob'
 }
 
 export async function api<T>(ruta: string, opciones: Opciones = {}, reintento = true): Promise<T> {
@@ -53,7 +57,7 @@ export async function api<T>(ruta: string, opciones: Opciones = {}, reintento = 
   for (const [k, v] of Object.entries(opciones.query ?? {})) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
   }
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: opciones.respuesta === 'blob' ? '*/*' : 'application/json' }
   if (opciones.body !== undefined) headers['Content-Type'] = 'application/json'
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
   if (empresaId != null) headers['X-Empresa-Id'] = String(empresaId)
@@ -63,7 +67,7 @@ export async function api<T>(ruta: string, opciones: Opciones = {}, reintento = 
     r = await fetch(url.pathname + url.search, {
       method: opciones.method ?? 'GET',
       headers,
-      body: opciones.body !== undefined ? JSON.stringify(opciones.body) : undefined,
+      body: opciones.archivo ?? (opciones.body !== undefined ? JSON.stringify(opciones.body) : undefined),
       credentials: 'same-origin',
     })
   } catch {
@@ -76,9 +80,11 @@ export async function api<T>(ruta: string, opciones: Opciones = {}, reintento = 
     alCaducar()
   }
   if (r.status === 204) return undefined as T
+  if (r.ok && opciones.respuesta === 'blob') return (await r.blob()) as T
 
   const texto = await r.text()
-  const datos = texto ? JSON.parse(texto) : null
+  let datos = null
+  try { datos = texto ? JSON.parse(texto) : null } catch { /* respuesta no JSON (p. ej. un proxy) */ }
   if (!r.ok) {
     throw new ApiError(r.status, datos?.mensaje ?? `Error ${r.status}`, datos?.errores ?? null)
   }

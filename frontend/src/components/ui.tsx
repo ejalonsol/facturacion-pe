@@ -62,11 +62,13 @@ export function Etiqueta({ children, color = 'gris' }: {
 }
 
 /** Diálogo modal nativo: Esc cierra, el foco queda dentro. */
-export function Modal({ abierto, titulo, onCerrar, children }: {
+export function Modal({ abierto, titulo, onCerrar, children, ancho = 'w-[min(680px,94vw)]' }: {
   abierto: boolean
   titulo: string
   onCerrar: () => void
   children: ReactNode
+  /** Clases de ancho del diálogo. */
+  ancho?: string
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -79,7 +81,7 @@ export function Modal({ abierto, titulo, onCerrar, children }: {
     <dialog
       ref={ref}
       onClose={onCerrar}
-      className="w-[min(680px,94vw)] rounded-xl border border-borde bg-panel p-0 text-texto shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      className={`${ancho} rounded-xl border border-borde bg-panel p-0 text-texto shadow-2xl backdrop:bg-velo/60 backdrop:backdrop-blur-sm`}
     >
       {abierto && (
         <>
@@ -111,6 +113,58 @@ export function Encabezado({ titulo, descripcion, accion }: { titulo: string; de
         {descripcion && <p className="mt-1 text-tenue">{descripcion}</p>}
       </div>
       {accion}
+    </div>
+  )
+}
+
+/** Muestra el error de una petición: en cada campo si el backend lo indica, y un aviso general. */
+export function erroresDeApi(e: unknown, marcarCampo: (campo: string, mensaje: string) => void): string {
+  const err = e as { message?: string; errores?: Record<string, string> | null }
+  for (const [campo, mensaje] of Object.entries(err.errores ?? {})) marcarCampo(campo, mensaje)
+  return err.message ?? 'Ocurrió un error'
+}
+
+/** Pie de formulario con Cancelar y Guardar. */
+export function PieFormulario({ onCancelar, guardando, deshabilitado, texto }: {
+  onCancelar?: () => void
+  guardando: boolean
+  deshabilitado?: boolean
+  texto: string
+}) {
+  return (
+    <div className="flex flex-wrap justify-end gap-2 border-t border-borde pt-4">
+      {onCancelar && <button type="button" className="btn-sec" onClick={onCancelar}>Cancelar</button>}
+      <button type="submit" className="btn-pri" disabled={guardando || deshabilitado}>
+        {guardando ? 'Guardando…' : texto}
+      </button>
+    </div>
+  )
+}
+
+/** Casilla «Activo» de los formularios de edición. */
+export const Casilla = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { texto: string }>(
+  function Casilla({ texto, ...props }, ref) {
+    return (
+      <label className="flex min-h-[44px] items-center gap-3 text-sm">
+        <input ref={ref} type="checkbox" className="casilla" {...props} />
+        {texto}
+      </label>
+    )
+  },
+)
+
+export function EstadoActivo({ activo, femenino = false }: { activo: boolean; femenino?: boolean }) {
+  return activo
+    ? <Etiqueta color="verde">{femenino ? 'Activa' : 'Activo'}</Etiqueta>
+    : <Etiqueta>{femenino ? 'Inactiva' : 'Inactivo'}</Etiqueta>
+}
+
+/** Par título–valor dentro de un <dl>. */
+export function Dato({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-tenue">{titulo}</dt>
+      <dd className="mt-0.5">{children}</dd>
     </div>
   )
 }

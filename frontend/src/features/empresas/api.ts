@@ -10,6 +10,9 @@ export interface EmpresaEntrada {
   ubigeo?: string
   email?: string
   telefono?: string
+  cuentaDetracciones?: string
+  /** Sin valor, el backend usa 40 %. */
+  margenVenta?: number
   activo: boolean
   version?: number
 }

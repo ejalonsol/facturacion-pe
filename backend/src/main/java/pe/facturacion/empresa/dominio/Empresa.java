@@ -7,6 +7,8 @@ import jakarta.persistence.Table;
 import pe.facturacion.common.dominio.EntidadBase;
 import pe.facturacion.common.dominio.Ruc;
 
+import java.math.BigDecimal;
+
 /** Empresa emisora. Sus datos solo cambian a través de sus métodos de negocio. */
 @Entity
 @Table(name = "empresa")
@@ -33,6 +35,13 @@ public class Empresa extends EntidadBase {
     @Column(length = 30)
     private String telefono;
 
+    @Column(name = "cuenta_detracciones", length = 20)
+    private String cuentaDetracciones;
+
+    /** Porcentaje sobre el precio de compra con IGV con que se propone el precio de venta. */
+    @Column(name = "margen_venta", nullable = false, precision = 6, scale = 2)
+    private BigDecimal margenVenta = DatosEmpresa.MARGEN_POR_DEFECTO;
+
     @Column(nullable = false)
     private boolean activo = true;
 
@@ -52,6 +61,8 @@ public class Empresa extends EntidadBase {
         ubigeo = d.ubigeo();
         email = d.email();
         telefono = d.telefono();
+        cuentaDetracciones = d.cuentaDetracciones();
+        margenVenta = d.margenVenta();
     }
 
     public void cambiarRuc(Ruc nuevo) {
@@ -73,5 +84,7 @@ public class Empresa extends EntidadBase {
     public String getUbigeo() { return ubigeo; }
     public String getEmail() { return email; }
     public String getTelefono() { return telefono; }
+    public String getCuentaDetracciones() { return cuentaDetracciones; }
+    public BigDecimal getMargenVenta() { return margenVenta; }
     public boolean isActivo() { return activo; }
 }

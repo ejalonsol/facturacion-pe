@@ -27,6 +27,13 @@ export default tseslint.config(
         ],
       }],
       'no-restricted-globals': ['error', { name: 'fetch', message: 'Usa features/<modulo>/api.ts' }],
+      // Los dos temas dependen de que los componentes usen solo los tokens de tailwind.config.js.
+      'no-restricted-syntax': ['error', ...[
+        String.raw`/\[#[0-9a-fA-F]{3,8}\]|#[0-9a-fA-F]{6}\b|\b(bg|text|border|ring|from|to|via|fill|stroke|outline|divide|placeholder|accent)-(black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b/`,
+      ].flatMap((regex) => [
+        { selector: `Literal[value=${regex}]`, message: 'Color fijo: usa los tokens del tema (bg-panel, text-tenue, text-marca…)' },
+        { selector: `TemplateElement[value.raw=${regex}]`, message: 'Color fijo: usa los tokens del tema (bg-panel, text-tenue, text-marca…)' },
+      ])],
     },
   },
 )

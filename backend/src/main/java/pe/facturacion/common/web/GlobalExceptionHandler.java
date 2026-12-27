@@ -12,6 +12,8 @@ import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import pe.facturacion.common.error.ConflictoException;
 import pe.facturacion.common.error.DemasiadosIntentosException;
@@ -77,6 +79,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiError> ilegible(HttpMessageNotReadableException e) {
         return respuesta(HttpStatus.BAD_REQUEST, "El cuerpo de la petición no es válido", null);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> archivoGrande(MaxUploadSizeExceededException e) {
+        return respuesta(HttpStatus.PAYLOAD_TOO_LARGE, "El archivo supera el tamaño permitido (2 MB)", null);
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiError> sinArchivo(MissingServletRequestPartException e) {
+        return respuesta(HttpStatus.BAD_REQUEST, "Adjunta un archivo", null);
     }
 
     @ExceptionHandler({AccessDeniedException.class, AuthorizationDeniedException.class})

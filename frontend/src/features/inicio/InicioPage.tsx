@@ -5,9 +5,9 @@ import { Aviso, Etiqueta } from '../../components/ui'
 
 const FASES = [
   { n: 'Base', d: 'Usuarios, empresas y roles', hecho: true },
-  { n: 'Maestros', d: 'Clientes, proveedores, productos, almacenes y series' },
+  { n: 'Maestros', d: 'Clientes, proveedores, productos, almacenes y series', hecho: true },
+  { n: 'Compras e inventario', d: 'Fijan el precio de venta; kardex valorizado a costo promedio', hecho: true },
   { n: 'Ventas', d: 'Facturas, boletas, notas, PDF y envío por email' },
-  { n: 'Compras e inventario', d: 'Kardex valorizado a costo promedio' },
   { n: 'Cobros, pagos e informes', d: 'Cuentas por cobrar y pagar, registros de ventas y compras' },
   { n: 'Facturación electrónica', d: 'Envío a SUNAT vía OSE/PSE' },
 ]

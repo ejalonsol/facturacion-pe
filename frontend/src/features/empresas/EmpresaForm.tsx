@@ -18,6 +18,9 @@ const esquema = z.object({
   ubigeo: z.string().trim().regex(/^(\d{6})?$/, 'El ubigeo tiene 6 dígitos').optional(),
   email: z.string().trim().email('Email no válido').optional().or(z.literal('')),
   telefono: opcional,
+  cuentaDetracciones: z.string().trim().regex(/^([0-9-]{1,20})?$/, 'Solo dígitos y guiones, hasta 20').optional(),
+  margenVenta: z.coerce.number({ invalid_type_error: 'Indica un porcentaje' }).min(0, 'No puede ser negativo')
+    .max(1000, 'Hasta 1000 %').refine((n) => Math.round(n * 100) === n * 100, 'Máximo 2 decimales'),
   activo: z.boolean(),
 })
 type Datos = z.infer<typeof esquema>
@@ -42,6 +45,8 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
       ubigeo: empresa?.ubigeo ?? '',
       email: empresa?.email ?? '',
       telefono: empresa?.telefono ?? '',
+      cuentaDetracciones: empresa?.cuentaDetracciones ?? '',
+      margenVenta: empresa?.margenVenta ?? 40,
       activo: empresa?.activo ?? true,
     },
   })
@@ -90,6 +95,15 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
         </Campo>
         <Campo etiqueta="Teléfono" error={errors.telefono?.message} htmlFor="e_tel">
           <Input id="e_tel" type="tel" {...register('telefono')} />
+        </Campo>
+        <Campo etiqueta="Cuenta de detracciones" error={errors.cuentaDetracciones?.message} htmlFor="e_det"
+          ayuda="Banco de la Nación. Aparece en los comprobantes sujetos a detracción">
+          <Input id="e_det" inputMode="numeric" className="tabular-nums" {...register('cuentaDetracciones')} />
+        </Campo>
+        <Campo etiqueta="Margen de venta (%)" error={errors.margenVenta?.message} htmlFor="e_margen"
+          ayuda="Al comprar, precio de venta = precio de compra con IGV + este %. Ej.: 118 + 40 % = 165,20">
+          <Input id="e_margen" type="number" min="0" max="1000" step="0.01" inputMode="decimal" className="tabular-nums"
+            {...register('margenVenta')} />
         </Campo>
       </div>
       {puedeCambiarRucYEstado && empresa && (

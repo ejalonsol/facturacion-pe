@@ -22,6 +22,11 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: America/Lima
+  servlet:
+    multipart:
+      # Imágenes de producto de hasta 2 MB; el CSV de importación entra holgado.
+      max-file-size: 2MB
+      max-request-size: 7MB
 
 server:
   port: 8080

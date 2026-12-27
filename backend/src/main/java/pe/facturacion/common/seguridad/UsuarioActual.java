@@ -13,6 +13,17 @@ public record UsuarioActual(Long id, String email, String nombre, boolean supera
         return superadmin || (empresaId != null && rol == Rol.ADMIN);
     }
 
+    /**
+     * Tiene alguno de esos roles en la empresa activa. El superadministrador y el ADMIN
+     * pueden todo dentro de la empresa, así que siempre cumplen.
+     */
+    public boolean puede(Rol... roles) {
+        if (superadmin || rol == Rol.ADMIN) return true;
+        if (rol == null) return false;
+        for (Rol r : roles) if (r == rol) return true;
+        return false;
+    }
+
     /** Puede actuar sobre esa empresa: es el superadministrador o es la empresa activa. */
     public boolean alcanza(Long otraEmpresaId) {
         return superadmin || (otraEmpresaId != null && otraEmpresaId.equals(empresaId));

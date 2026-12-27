@@ -2,9 +2,11 @@ package pe.facturacion.empresa.aplicacion;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pe.facturacion.common.error.NoEncontradoException;
 import pe.facturacion.empresa.dominio.Empresa;
 import pe.facturacion.empresa.infra.EmpresaRepository;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,12 @@ public class ConsultaEmpresas {
 
     public List<EmpresaResumen> activas() {
         return empresas.findByActivoTrueOrderByRazonSocial().stream().map(ConsultaEmpresas::resumen).toList();
+    }
+
+    /** Porcentaje con que la compra propone el precio de venta (ver catalogo.dominio.PrecioVenta). */
+    public BigDecimal margenVenta(Long empresaId) {
+        return empresas.findById(empresaId).map(Empresa::getMargenVenta)
+                .orElseThrow(() -> new NoEncontradoException("Empresa"));
     }
 
     public boolean existe(Long id) {

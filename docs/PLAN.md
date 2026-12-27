@@ -1,11 +1,11 @@
 # Plan: sistema de facturación e inventario (Perú)
 
 ## Contexto
-Aplicación web con servidor propio para **un equipo**, orientada a **Perú**: facturas, boletas y notas; clientes; productos con categorías e imágenes; proveedores y compras; inventario valorizado a costo promedio ponderado; cobros, pagos e informes. Funciona con **varias empresas y usuarios con roles**, genera PDF y envía por email. Se instala en una PC de la oficina y el equipo entra por la red local. La facturación electrónica ante SUNAT (OSE/PSE) llega en la última fase, pero el modelo y los cálculos se diseñan desde ya para cumplirla (UBL 2.1, catálogos y reglas de redondeo de SUNAT), y así no haya que rehacerlos.
+Aplicación web **local** (se usa en el navegador de la misma PC donde corre), orientada a **Perú**: facturas, boletas y notas; clientes; productos con categorías e imágenes; proveedores y compras; inventario valorizado a costo promedio ponderado; cobros, pagos e informes. Funciona con **varias empresas y usuarios con roles**, genera PDF y envía por email. Se instala en una sola PC, sin servidor ni acceso por red: se abre con un acceso directo y se apaga al cerrar su ventana. Varias personas pueden usarla en esa PC, cada una con su usuario y rol. La facturación electrónica ante SUNAT (OSE/PSE) llega en la última fase, pero el modelo y los cálculos se diseñan desde ya para cumplirla (UBL 2.1, catálogos y reglas de redondeo de SUNAT), y así no haya que rehacerlos.
 
 El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar **patrones solo donde resuelven un problema concreto** y **evitar antipatrones**. Cada producto puede tener **hasta 3 imágenes en la base de datos (opcionales)** y pertenecer a **una categoría**.
 
-**Estado:** fases 1 y 2 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó preparada la instalación en la oficina (`deploy/`). Siguiente: fase 3, maestros.
+**Estado:** fases 1 a 4 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó la instalación local en la PC (`deploy/`). La fase 3 trajo el sidebar con tema claro/oscuro y los maestros. La fase 4 trajo compras e inventario valorizado (va antes que ventas porque cada compra fija el precio de venta). Siguiente: fase 5, ventas.
 
 ## Stack
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (temas claro y oscuro con tokens en variables CSS), TanStack Query, React Router, React Hook Form y Zod.
@@ -13,7 +13,7 @@ El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar
 - **Base de datos:** MySQL 8.0 local (servicio `MySQL80`). Esquema `facturacion` (`utf8mb4`, InnoDB); las pruebas usan `facturacion_test`.
 - **Calidad:** ArchUnit, JaCoCo, ESLint (`typescript-eslint` y `react-hooks`), Vitest y Playwright.
 - **Desarrollo:** `mvn spring-boot:run` en el puerto 8080 y `npm run dev` en el 5173 (proxy `/api`). Las credenciales van en `application-local.yml`, fuera de git.
-- **Producción en la oficina** (ver la sección Despliegue): un único `java -jar` que sirve la API y el frontend, instalado como servicio de Windows, con HTTPS mediante Caddy.
+- **Instalación local** (ver la sección Instalación): un único `java -jar` que sirve la API y el frontend en `http://localhost:8080`, abierto con un acceso directo del escritorio. Sin servicio de Windows, sin HTTPS ni puertos abiertos.
 
 ## Ingeniería de software
 
@@ -119,7 +119,7 @@ Un único sidebar lista todas las pantallas del sistema, agrupadas por módulo. 
 | Administración | Empresa, Usuarios y, en la fase 7, Facturación electrónica |
 | Abajo | Mi perfil, selector de tema, cerrar sesión |
 
-- **Una sola fuente:** las opciones salen de una lista única de rutas (`navegacion.ts`), con su icono, su fase y los roles que la ven según la matriz de permisos. El router y el sidebar usan la misma lista, así que no se duplican.
+- **Una sola fuente:** las opciones salen de una lista única de rutas (`navegacion.tsx`), con su icono, su fase y los roles que la ven según la matriz de permisos. El router y el sidebar usan la misma lista, así que no se duplican.
 - **Por rol:** solo aparecen las opciones que el rol puede usar; un grupo sin opciones visibles no se muestra.
 - **Lo que aún no existe:** se ve con la etiqueta «Próximamente» y su fase, sin enlace roto.
 - **Estado:** marca la opción actual, abre su grupo al entrar y recuerda los grupos abiertos.
@@ -145,7 +145,7 @@ facturacion-pe/
   backend/src/test/java/pe/facturacion/arquitectura/   reglas ArchUnit
   frontend/src/{lib,components,auth,features/<modulo>/{api.ts,hooks.ts,*.tsx}}
   docs/PLAN.md     este plan
-  deploy/          Caddyfile, configuración del servicio de Windows, scripts de respaldo y restauración
+  deploy/          construir, instalar, iniciar (acceso directo), respaldo y prueba de restauración
   README.md
 ```
 
@@ -164,7 +164,7 @@ facturacion-pe/
 
 ### Tablas
 - **Seguridad (hecho):** `usuario`, `empresa`, `usuario_empresa`, `refresh_token`.
-- **Empresa:** RUC, razón social, dirección fiscal, ubigeo, logo y cuenta de detracciones del Banco de la Nación.
+- **Empresa:** RUC, razón social, dirección fiscal, ubigeo, logo, cuenta de detracciones del Banco de la Nación y `margen_venta` (porcentaje para el precio de venta, 40 % por defecto).
   - `serie`: tipo de comprobante, serie (F001/B001/FC01…) y correlativo actual.
   - `tipo_cambio`: fecha, compra y venta; se ingresa a mano.
 - **Catálogo:**
@@ -173,7 +173,7 @@ facturacion-pe/
     - `codigo` (único por empresa) y `descripcion`.
     - `categoria_id`, **opcional**.
     - Unidad de medida (catálogo 03) y afectación del IGV (catálogo 07).
-    - **`precio_venta` con IGV incluido.** El valor unitario sin IGV se calcula a partir de él.
+    - **`precio_venta` con IGV incluido, que no se escribe en el maestro:** lo fija cada compra (ver Precio de venta). Es nulo mientras el producto no tenga compras. El valor unitario sin IGV se calcula a partir de él.
     - `controla_stock`, `stock_minimo`, `activo`.
     - Código de detracción (catálogo 54), opcional.
   - `producto_imagen`:
@@ -212,7 +212,7 @@ facturacion-pe/
 
 ### Comprobantes
 - **IGV 18 %**, configurable por empresa, calculado por línea con la estrategia de su afectación.
-- **Redondeo, compatible con SUNAT y fijado desde la fase 4:**
+- **Redondeo, compatible con SUNAT y fijado desde la fase 5:**
   - El valor unitario se calcula a partir del precio con IGV, con 10 decimales.
   - Por cada línea: `valor_venta = round2(cantidad × valor_unitario)` e `igv = round2(valor_venta × tasa)`.
   - Los totales son la suma de las líneas ya redondeadas, nunca un recálculo sobre el total.
@@ -238,6 +238,17 @@ facturacion-pe/
   - Calcula el monto y muestra en el PDF la leyenda obligatoria y la cuenta del Banco de la Nación.
   - El saldo a cobrar al cliente descuenta la detracción.
 
+### Precio de venta
+- **No se escribe en el maestro de productos.** Lo fija cada compra.
+- **Regla:** precio de venta con IGV = precio unitario de compra con IGV × (1 + margen ÷ 100), redondeado a céntimos (`HALF_UP`).
+  - El margen es de la empresa (`margen_venta`): 40 % por defecto, configurable en Mi empresa de 0 a 1000 %, con 2 decimales.
+  - Ejemplo: comprado a S/ 118,00 con IGV y margen 40 %, se vende a S/ 165,20 con IGV.
+- **Al registrar la compra:** se propone el precio calculado por cada línea y quien compra puede cambiarlo antes de confirmar; el precio que confirme queda en el producto.
+- **Un producto sin compras no tiene precio** y no se puede vender. Por eso las compras (fase 4) van antes que las ventas (fase 5).
+- **Implementado:** la regla (`PrecioVenta.desdeCompra`), `Producto.fijarPrecioVenta` y el margen de la empresa (fase 3); la propuesta editable en cada línea de compra (fase 4).
+- En una compra en dólares, el precio propuesto se pasa a soles con el tipo de cambio venta del día.
+- Anular una compra no devuelve el precio anterior: el precio queda como está y se cambia con la siguiente compra.
+
 ### Inventario
 - **Costo promedio ponderado:**
   - Entrada: `nuevo_costo = (stock·costo + cantidad·costo_unitario) / (stock + cantidad)`.
@@ -250,7 +261,11 @@ facturacion-pe/
   - Desde ese momento no se aceptan movimientos con fecha de ese mes.
   - Reabrirlo solo puede hacerlo un ADMIN, y queda auditado.
   - Así el kardex ya declarado no cambia.
-- **Stock negativo:** no se permite (configurable por empresa).
+- **Stock negativo:** no se permite. Permitirlo por empresa queda pendiente hasta que una empresa lo necesite (YAGNI); hoy una salida o una anulación que lo dejaría negativo se rechaza con el producto, el almacén y la fecha.
+- **Costo de una compra:** en soles, a partir del precio con IGV de cada línea. En una factura, el IGV de un producto gravado es crédito fiscal y no entra al costo; en una boleta (sin crédito fiscal) o en un producto exonerado o inafecto, todo el importe es costo. La afectación se toma del producto.
+- **Transferencias:** la mercadería sale del almacén de origen al costo promedio y entra al de destino con ese mismo costo. Si un movimiento con fecha anterior cambia ese costo, la entrada en el destino toma el nuevo y ese almacén se recalcula.
+- **Anular** una compra, un ajuste o una transferencia retira sus movimientos y recalcula desde su fecha; se rechaza si deja stock negativo o cae en un mes cerrado.
+- **Cierre:** los meses se cierran en orden (el primero, cualquiera hasta el actual) y solo se reabre el último cerrado, así «cerrado hasta» es siempre un mes.
 - **Transacciones:** emitir una venta, registrar una compra o emitir una nota de crédito publica un evento. Inventario y tesorería lo procesan en la misma transacción, y si fallan, no se emite nada.
 
 ### Imágenes de producto
@@ -300,7 +315,7 @@ El superadministrador puede todo en todas las empresas. ADMIN puede todo dentro 
 Las estimaciones son para una persona a tiempo completo.
 
 1. **Base, hecha:** login con JWT y refresh rotado, usuarios, empresas, roles por empresa, empresa activa y tema oscuro.
-2. **Corrección técnica y despliegue en la oficina, hecha:**
+2. **Corrección técnica e instalación local, hecha:**
    - `ContextoUsuario` inyectable en lugar de `auth/Current.java`, en `EmpresaService`, `UsuarioService` y `AuthService`.
    - `PoliticaGestionUsuarios` y `PoliticaEmpresa`, extraídas de los servicios.
    - `Usuario` y `Empresa` con métodos de negocio en lugar de setters públicos, y value object `Ruc` (reutiliza `DocumentoValidator`).
@@ -308,26 +323,28 @@ Las estimaciones son para una persona a tiempo completo.
    - Paquetes reorganizados en `web/aplicacion/dominio/infra`.
    - ArchUnit, JaCoCo y ESLint, con `npm run lint`.
    - Frontend: llamadas movidas a `features/<modulo>/api.ts` y `hooks.ts`.
-   - Despliegue en la oficina (ver la sección Despliegue), para que el equipo pruebe desde el principio.
+   - Instalación local (ver la sección Instalación), para usarla y probarla desde el principio.
    - Las pruebas existentes siguen pasando sin cambios de comportamiento.
-3. **Maestros (~3 semanas):**
-   - **Primero, la navegación y el tema (~3 días):** sidebar con todas las opciones agrupadas y filtradas por rol, versión móvil y contraída, y selector de tema claro/oscuro (ver Frontend).
-   - `@TenantId` con su prueba de aislamiento entre empresas.
+3. **Maestros, hecha:**
+   - **Primero, la navegación y el tema:** sidebar con todas las opciones agrupadas y filtradas por rol, versión móvil y contraída, y selector de tema claro/oscuro (ver Frontend).
+   - `@TenantId` con su prueba de aislamiento entre empresas. `findById` de Hibernate no aplica `@TenantId`, así que un repositorio base común (`RepositorioBase`) filtra la carga por id para todos los módulos.
    - Categorías.
    - Productos con hasta 3 imágenes (galería con subir, reordenar, elegir principal y borrar).
    - Importación CSV.
    - Clientes, proveedores, almacenes, series y tipo de cambio.
-4. **Ventas (~4 semanas):**
+4. **Compras e inventario, hecha:**
+   - Compras, entradas, salidas, ajustes y transferencias.
+   - Precio de venta propuesto en cada línea de compra (precio de compra con IGV + margen de la empresa), editable antes de confirmar.
+   - Stock por almacén.
+   - Kardex valorizado (formato 13.1) y valorización a una fecha.
+   - Cierre mensual.
+5. **Ventas (~4 semanas):**
    - Cotizaciones, facturas y boletas, notas de crédito y débito con motivos.
+   - Solo se venden productos con precio (con al menos una compra).
    - IGV con Strategy, redondeo SUNAT y detracciones.
    - PDF con logo (`GeneradorPdf` con OpenPDF).
    - Correo después del commit (`EnviadorCorreo`) con reenvío.
    - Anulación interna.
-5. **Compras e inventario (~3 semanas):**
-   - Compras, entradas, salidas, ajustes y transferencias.
-   - Stock por almacén.
-   - Kardex valorizado (formato 13.1) y valorización a una fecha.
-   - Cierre mensual.
 6. **Cobros, pagos e informes (~2 semanas):**
    - Cuentas por cobrar y pagar, con antigüedad de saldos.
    - Cobros y pagos parciales.
@@ -339,20 +356,15 @@ Las estimaciones son para una persona a tiempo completo.
    - QR y hash en el PDF.
    - Plazos vigentes de SUNAT configurados.
 
-## Despliegue en la oficina (fase 2)
-- **Servicio de Windows:**
-  - La aplicación corre como servicio con WinSW, `facturacion.jar`, y se reinicia sola al arrancar la PC.
-  - El jar incluye el build del frontend.
-- **HTTPS:**
-  - Caddy actúa como proxy inverso con certificado interno (`tls internal`).
-  - El equipo entra por `https://<nombre-de-la-PC>`.
-  - Su certificado raíz se instala una vez en cada PC del equipo.
-  - Con HTTPS, la cookie de sesión se marca como `secure` (`app.cookie.secure: true`).
-- **Firewall:** una regla que abre solo el puerto 443 en la red privada. MySQL no se expone fuera de `localhost`.
+## Instalación local (fase 2)
+- **Aplicación local, no servicio:**
+  - `deploy\instalar.ps1` (sin permisos de administrador) copia `facturacion.jar`, que incluye el frontend, a `C:\facturacion` y crea el acceso directo **Facturacion** en el escritorio.
+  - El acceso directo ejecuta `iniciar.ps1`: arranca la aplicación en una ventana minimizada y abre el navegador en `http://localhost:8080`. Cerrar esa ventana apaga la aplicación. Si ya está abierta, solo abre el navegador.
+- **Sin red:** la aplicación escucha solo en `127.0.0.1` y MySQL solo en `localhost`; no se abre ningún puerto en el firewall. Sin HTTPS: la cookie de sesión no se marca `secure` (`app.cookie.secure: false`), porque no sale de la PC.
 - **Logs:** rotación diaria de los archivos de log y endpoint de salud (`/actuator/health`).
-- **Respaldos:**
-  - `mysqldump` diario con una tarea programada, conservando 30 días.
-  - Una restauración de prueba mensual en el esquema `facturacion_restore`, con un script de verificación.
+- **Respaldos, sin tareas programadas:**
+  - Al abrir la aplicación por primera vez cada día, `mysqldump` antes de arrancar, conservando 30 días.
+  - Una vez al mes, al abrir, restauración de prueba en el esquema `facturacion_restore`, con verificación de filas.
   - Las imágenes van dentro del respaldo (hasta 6 MB por producto).
 
 ## Seguridad y calidad
@@ -399,6 +411,6 @@ Las estimaciones son para una persona a tiempo completo.
 - **Visual:** cada pantalla revisada en los dos temas y en móvil, tablet y escritorio.
 - **De extremo a extremo (Playwright):** login → categoría → producto con 2 imágenes → compra → factura → PDF → correo → kardex → cobro → saldo 0.
 - **Despliegue:**
-  - Desde otra PC de la red, `https://<nombre-de-la-PC>` abre el login sin aviso de certificado.
-  - Tras reiniciar la PC, el servicio vuelve solo.
-  - La restauración de prueba del respaldo funciona.
+  - El acceso directo abre el login en `http://localhost:8080`; la aplicación solo escucha en `127.0.0.1`.
+  - Al cerrar su ventana, la aplicación se apaga y libera el puerto.
+  - Al abrir, se crea el respaldo del día y la restauración de prueba del mes queda en `OK`.

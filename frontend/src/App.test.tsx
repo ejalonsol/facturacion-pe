@@ -41,7 +41,6 @@ describe('App', () => {
     montar(new Response(JSON.stringify(sesion), { status: 200 }))
     expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
     expect(screen.getByLabelText('Empresa activa')).toHaveValue('3')
-    expect(screen.getByRole('link', { name: /Usuarios/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Empresas/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Administración/ })[0]).toBeInTheDocument()
   })
 })

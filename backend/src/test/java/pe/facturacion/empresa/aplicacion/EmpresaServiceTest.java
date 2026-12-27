@@ -48,7 +48,7 @@ class EmpresaServiceTest {
     }
 
     private static DatosEmpresa datos(String razon) {
-        return new DatosEmpresa(razon, null, null, null, null, null);
+        return new DatosEmpresa(razon, null, null, null, null, null, null, null);
     }
 
     private Empresa empresa10() {
