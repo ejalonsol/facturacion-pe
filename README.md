@@ -16,7 +16,7 @@ El plan completo está en [docs/PLAN.md](docs/PLAN.md).
 | 2. Corrección técnica e instalación local | Capas web/aplicación/dominio/infra, ContextoUsuario, políticas, `@Version` y auditoría, ArchUnit, JaCoCo, ESLint, instalación local con acceso directo | Hecha |
 | 3. Maestros | Sidebar con todas las opciones y tema claro/oscuro, aislamiento por empresa (`@TenantId`), categorías, productos con hasta 3 imágenes e importación CSV, clientes, proveedores, almacenes, series, tipo de cambio | Hecha |
 | 4. Compras e inventario | Compras (fijan el precio de venta), ajustes, transferencias, stock por almacén, kardex 13.1, valorización a una fecha, cierre mensual | Hecha |
-| 5. Ventas | Facturas, boletas, notas, cotizaciones, PDF, email | Pendiente |
+| 5. Ventas | Cotizaciones, facturas y boletas (contado o crédito en cuotas, detracciones), notas de crédito y débito, PDF con logo, envío por correo, anulación interna | Hecha |
 | 6. Cobros, pagos e informes | Cuentas por cobrar y pagar, registros 14.1 y 8.1, Excel | Pendiente |
 | 7. Facturación electrónica | UBL 2.1, OSE/PSE, CDR, resumen diario, bajas | Pendiente |
 
@@ -47,6 +47,8 @@ Edita `backend/src/main/resources/application-local.yml` (si no existe, cópialo
 - `app.jwt.secret`: una cadena aleatoria de 32 caracteres o más.
 - `app.bootstrap.admin-email` y `admin-password`: el primer superadministrador, que se crea
   solo si la base no tiene usuarios. Al entrar por primera vez se te pedirá cambiar la contraseña.
+- Opcional, `spring.mail`: el servidor SMTP para enviar los comprobantes por correo (hay un ejemplo
+  comentado en `application-local.example.yml`). Sin él, el PDF se descarga igual.
 
 Ese archivo está en `.gitignore`.
 
@@ -83,6 +85,12 @@ El inventario se valoriza a costo promedio ponderado por producto y almacén. Pa
 stock que ya tienes como un ajuste «16 · Saldo inicial» con su costo. Un movimiento con fecha anterior
 recalcula los saldos siguientes; un mes cerrado (Inventario › Cierre de período) ya no admite movimientos.
 Ventas ve las cantidades en stock, pero no los costos.
+
+Solo se venden productos con precio, es decir, con al menos una compra. El vendedor emite facturas,
+boletas y cotizaciones; el contador emite las notas de crédito y débito y anula. El número de cada
+comprobante se asigna al emitir, y la mercadería sale del almacén en esa misma transacción: si algo falla,
+no se emite nada ni se consume el número. Un comprobante emitido no se edita: se corrige con una nota. En
+Mi empresa se sube el logo de los PDF y se fija cuántos días atrás se admite como fecha de emisión.
 
 Todos los roles consultan los maestros; las series solo las configura el administrador. El sidebar
 muestra solo lo que el rol puede usar, y las pantallas de fases futuras aparecen como «Próximamente».
@@ -136,6 +144,13 @@ fijos: solo los tokens del tema, para que el claro y el oscuro funcionen siempre
 | GET, POST · GET, PUT `/{id}` | `/api/almacenes` | Ver: todos · editar: ALMACEN |
 | GET, POST · PUT `/{id}/estado` | `/api/series` | Ver: todos · editar: ADMIN |
 | GET, POST · GET `/{fecha}` · PUT `/id/{id}` | `/api/tipos-cambio` | Ver: todos · editar: CONTADOR |
+| PUT, GET, DELETE | `/api/empresas/{id}/logo` | ADMIN (multipart, parte `archivo`; JPEG o PNG) |
+| GET | `/api/ventas/parametros` | VENDEDOR, CONTADOR |
+| GET, POST · GET `/{id}` | `/api/ventas/comprobantes` | Ver: VENDEDOR, CONTADOR · emitir: VENDEDOR |
+| POST `/{id}/anulacion` | `/api/ventas/comprobantes` | CONTADOR |
+| GET `/{id}/pdf` · GET, POST `/{id}/envios` | `/api/ventas/comprobantes` | VENDEDOR, CONTADOR (el envío responde 202: sale después del commit) |
+| GET `/{id}/disponible` · POST `/api/ventas/notas` | `/api/ventas/comprobantes` | CONTADOR |
+| GET, POST · GET `/{id}`, `/{id}/pdf` · POST `/{id}/anulacion` | `/api/ventas/cotizaciones` | VENDEDOR |
 
 El superadministrador y el ADMIN de la empresa pueden todo. Todos los datos de negocio están aislados por
 empresa: un registro de otra empresa responde **404**.
@@ -159,7 +174,9 @@ backend/src/main/java/pe/facturacion/
   terceros/  clientes y proveedores
   compras/   comprobantes de compra; publica CompraRegistrada y CompraAnulada
   inventario/ almacenes, stock, kardex a costo promedio (MotorInventario), ajustes, transferencias y cierre mensual;
-             escucha los eventos de compras en la misma transacción
+             escucha los eventos de compras y ventas en la misma transacción
+  ventas/    cotizaciones, facturas, boletas y notas; IGV por estrategia (ReglaAfectacionIgv), detracciones,
+             PDF (puerto GeneradorPdf, adaptador OpenPDF) y correo después del commit (puerto EnviadorCorreo, SMTP)
   common/    errores de dominio, Ruc, DocumentoIdentidad, catálogos SUNAT, EntidadBase y EntidadDeEmpresa
              (@TenantId), RepositorioBase (findById filtrado por empresa), ContextoUsuario, manejador de errores
 backend/src/main/resources/db/migration/   migraciones Flyway

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Empresa } from '../../lib/types'
-import { actualizarEmpresa, crearEmpresa, listarEmpresas, obtenerEmpresa, type EmpresaEntrada } from './api'
+import {
+  actualizarEmpresa, crearEmpresa, descargarLogo, listarEmpresas, obtenerEmpresa, quitarLogo, subirLogo, type EmpresaEntrada,
+} from './api'
 
 export const clavesEmpresa = {
   todas: ['empresas'] as const,
@@ -31,4 +33,24 @@ export function useGuardarEmpresa(empresa: Empresa | null | undefined) {
       return qc.invalidateQueries({ queryKey: clavesEmpresa.todas })
     },
   })
+}
+
+/** El logo como URL local para un <img>; null si la empresa no tiene. */
+export function useLogo(empresa: Empresa) {
+  return useQuery({
+    queryKey: [...clavesEmpresa.una(empresa.id), 'logo', empresa.version, empresa.tieneLogo],
+    queryFn: async () => URL.createObjectURL(await descargarLogo(empresa.id)),
+    enabled: empresa.tieneLogo,
+    staleTime: Infinity,
+  })
+}
+
+/** Subir o quitar el logo; luego se relee la empresa (tieneLogo). */
+export function useCambiarLogo(id: number) {
+  const qc = useQueryClient()
+  const refrescar = () => qc.invalidateQueries({ queryKey: clavesEmpresa.una(id) })
+  return {
+    subir: useMutation({ mutationFn: ({ archivo, nombre }: { archivo: Blob; nombre: string }) => subirLogo(id, archivo, nombre), onSuccess: refrescar }),
+    quitar: useMutation({ mutationFn: () => quitarLogo(id), onSuccess: refrescar }),
+  }
 }

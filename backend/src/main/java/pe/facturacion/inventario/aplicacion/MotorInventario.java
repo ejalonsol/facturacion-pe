@@ -21,11 +21,13 @@ import pe.facturacion.inventario.infra.MovimientoRepository;
 import pe.facturacion.inventario.infra.StockRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -67,6 +69,9 @@ public class MotorInventario {
     public void entradas(Long almacenId, LocalDate fecha, OperacionInventario op, OrigenMovimiento origen,
                          Long origenId, String referencia, List<Linea> lineas) {
         Map<Long, ProductoResumen> productos = preparar(fecha, lineas, almacenId);
+        // Primero el bloqueo: el costo promedio de la fecha se lee ya sin nadie escribiendo ese kardex.
+        Map<Clave, Stock> bloqueados = bloquearEnOrden(lineas.stream()
+                .map(l -> new Clave(l.productoId(), almacenId)).distinct().toList(), new LinkedHashMap<>());
         List<Movimiento> nuevos = new ArrayList<>();
         for (Linea l : lineas) {
             BigDecimal costo = l.costoUnitario() != null ? l.costoUnitario()
@@ -74,7 +79,7 @@ public class MotorInventario {
             nuevos.add(Movimiento.entrada(l.productoId(), almacenId, fecha, op, l.cantidad(), costo, origen, origenId, referencia));
         }
         movimientos.saveAll(nuevos);
-        recalcular(claves(nuevos), fecha, productos);
+        recalcular(claves(nuevos), fecha, productos, bloqueados);
     }
 
     public void salidas(Long almacenId, LocalDate fecha, OperacionInventario op, OrigenMovimiento origen,
@@ -105,6 +110,25 @@ public class MotorInventario {
         }
         // Primero el origen: fija el costo de salida que luego toma el destino.
         recalcular(claves(todos), fecha, productos);
+    }
+
+    /**
+     * Costo unitario con que salió cada producto en un documento, para devolverlo al mismo costo
+     * (promedio ponderado si el producto salió en varias líneas).
+     */
+    public Map<Long, BigDecimal> costosDeSalida(OrigenMovimiento origen, Long origenId) {
+        Map<Long, BigDecimal[]> sumas = new HashMap<>();
+        for (Movimiento m : movimientos.findByOrigenAndOrigenIdAndAnuladoFalse(origen, origenId)) {
+            if (m.getCostoUnitario() == null) continue;
+            BigDecimal[] s = sumas.computeIfAbsent(m.getProductoId(), k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
+            s[0] = s[0].add(m.getCantidad());
+            s[1] = s[1].add(m.getCantidad().multiply(m.getCostoUnitario()));
+        }
+        Map<Long, BigDecimal> costos = new HashMap<>();
+        sumas.forEach((p, s) -> {
+            if (s[0].signum() > 0) costos.put(p, s[1].divide(s[0], 6, RoundingMode.HALF_UP));
+        });
+        return costos;
     }
 
     /** Retira los movimientos de un documento anulado y recalcula desde su fecha. */
@@ -148,12 +172,18 @@ public class MotorInventario {
     }
 
     private void recalcular(List<Clave> claves, LocalDate desde, Map<Long, ProductoResumen> productos) {
+        recalcular(claves, desde, productos, new LinkedHashMap<>());
+    }
+
+    /**
+     * Las filas de stock se bloquean antes de leer movimientos: con READ COMMITTED (ver application.yml), lo que
+     * se lee después del bloqueo incluye lo que confirmó quien lo tenía antes, y nadie más escribe ese kardex.
+     */
+    private void recalcular(List<Clave> claves, LocalDate desde, Map<Long, ProductoResumen> productos,
+                            Map<Clave, Stock> yaBloqueados) {
         LinkedHashMap<Clave, LocalDate> pendientes = new LinkedHashMap<>();
         claves.forEach(c -> pendientes.merge(c, desde, (a, b) -> a.isBefore(b) ? a : b));
-        Map<Clave, Stock> bloqueados = new LinkedHashMap<>();
-        // Se bloquean en un orden fijo para que dos usuarios no se esperen mutuamente.
-        claves.stream().sorted(Comparator.comparing(Clave::productoId).thenComparing(Clave::almacenId))
-                .forEach(c -> bloqueados.put(c, bloquear(c)));
+        Map<Clave, Stock> bloqueados = bloquearEnOrden(claves, yaBloqueados);
         int vueltas = 0;
         while (!pendientes.isEmpty()) {
             if (++vueltas > MAX_RECALCULOS) throw new IllegalStateException("El recálculo del kardex no terminó");
@@ -178,6 +208,14 @@ public class MotorInventario {
                         (a, b) -> a.isBefore(b) ? a : b);
             }
         }
+    }
+
+    /** En un orden fijo, para que dos usuarios no se esperen mutuamente. */
+    private Map<Clave, Stock> bloquearEnOrden(Collection<Clave> claves, Map<Clave, Stock> bloqueados) {
+        claves.stream().filter(c -> !bloqueados.containsKey(c))
+                .sorted(Comparator.comparing(Clave::productoId).thenComparing(Clave::almacenId))
+                .forEach(c -> bloqueados.put(c, bloquear(c)));
+        return bloqueados;
     }
 
     private Stock bloquear(Clave c) {

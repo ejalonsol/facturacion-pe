@@ -5,11 +5,14 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.facturacion.common.error.NoEncontradoException;
 import pe.facturacion.empresa.dominio.Empresa;
 import pe.facturacion.empresa.infra.EmpresaRepository;
+import pe.facturacion.empresa.infra.LogoEmpresaRepository;
+import pe.facturacion.empresa.dominio.LogoEmpresa;
 
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -21,10 +24,30 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class ConsultaEmpresas {
 
-    private final EmpresaRepository empresas;
+    /** Datos del emisor para los comprobantes de venta y su PDF. */
+    public record Emisor(String ruc, String razonSocial, String nombreComercial, String direccion, String email,
+                         String telefono, String cuentaDetracciones, int diasEmisionAtrasada) {}
 
-    public ConsultaEmpresas(EmpresaRepository empresas) {
+    private final EmpresaRepository empresas;
+    private final LogoEmpresaRepository logos;
+
+    public ConsultaEmpresas(EmpresaRepository empresas, LogoEmpresaRepository logos) {
         this.empresas = empresas;
+        this.logos = logos;
+    }
+
+    public Emisor emisor(Long empresaId) {
+        Empresa e = empresas.findById(empresaId).orElseThrow(() -> new NoEncontradoException("Empresa"));
+        return new Emisor(e.getRuc().numero(), e.getRazonSocial(), e.getNombreComercial(), e.getDireccion(),
+                e.getEmail(), e.getTelefono(), e.getCuentaDetracciones(), e.getDiasEmisionAtrasada());
+    }
+
+    public Optional<byte[]> logo(Long empresaId) {
+        return logos.findById(empresaId).map(LogoEmpresa::getContenido);
+    }
+
+    public boolean tieneLogo(Long empresaId) {
+        return logos.existsById(empresaId);
     }
 
     public Map<Long, EmpresaResumen> resumenes(Collection<Long> ids) {

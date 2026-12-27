@@ -84,8 +84,8 @@ class CompraServiceTest {
                 new DatosTercero("Distribuidora SAC", null, null, null)), 3L);
         when(proveedores.obtener(3L)).thenReturn(proveedor);
         when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(
-                9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null, null, true),
-                8L, new ProductoResumen(8L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, null, false)));
+                9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU", AfectacionIgv.GRAVADO, true, null, null, true, null),
+                8L, new ProductoResumen(8L, "VIEJO", "Viejo", "NIU", AfectacionIgv.GRAVADO, true, null, null, false, null)));
         when(repo.save(any())).thenAnswer(i -> conId(i.getArgument(0), 50L));
     }
 

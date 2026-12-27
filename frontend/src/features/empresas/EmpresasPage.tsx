@@ -4,6 +4,7 @@ import type { Empresa } from '../../lib/types'
 import { TablaPaginada } from '../../components/TablaPaginada'
 import { Aviso, Cargando, Encabezado, Etiqueta, Modal } from '../../components/ui'
 import { EmpresaForm } from './EmpresaForm'
+import { LogoEmpresa } from './LogoEmpresa'
 import { listarEmpresas } from './api'
 import { useEmpresa } from './hooks'
 
@@ -56,9 +57,16 @@ function TodasLasEmpresas() {
           onGuardada={guardada}
           onCancelar={() => setEditando(null)}
         />
+        {editando && editando !== 'nueva' && <LogoDeEmpresa id={editando.id} />}
       </Modal>
     </>
   )
+}
+
+/** En la edición del superadministrador: el logo, con la empresa recién leída. */
+function LogoDeEmpresa({ id }: { id: number }) {
+  const { data } = useEmpresa(id)
+  return data ? <div className="mt-6 border-t border-borde pt-6"><LogoEmpresa empresa={data} /></div> : null
 }
 
 /** ADMIN de una empresa: edita los datos de la empresa activa. */
@@ -81,6 +89,11 @@ function MiEmpresa() {
             />
           </div>
         )}
+      {data && (
+        <div className="tarjeta mt-6 p-6">
+          <LogoEmpresa empresa={data} />
+        </div>
+      )}
     </div>
   )
 }

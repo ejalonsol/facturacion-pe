@@ -1,5 +1,6 @@
 package pe.facturacion.catalogo.dominio;
 
+import pe.facturacion.common.dominio.ImagenValidada;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

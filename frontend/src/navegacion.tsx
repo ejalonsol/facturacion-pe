@@ -16,6 +16,10 @@ import { SeriesPage } from './features/series/SeriesPage'
 import { TercerosPage } from './features/terceros/TercerosPage'
 import { TipoCambioPage } from './features/tipoCambio/TipoCambioPage'
 import { UsuariosPage } from './features/usuarios/UsuariosPage'
+import { ComprobantesPage } from './features/ventas/ComprobantesPage'
+import { CotizacionesPage } from './features/ventas/CotizacionesPage'
+import { NotasPage } from './features/ventas/NotasPage'
+import { NuevaVentaPage } from './features/ventas/NuevaVentaPage'
 
 /**
  * Única lista de pantallas: de aquí salen el sidebar y las rutas, para que no se desincronicen.
@@ -50,10 +54,10 @@ export const NAVEGACION: Grupo[] = [
   {
     id: 'ventas', texto: 'Ventas', icono: 'ventas',
     opciones: [
-      { ruta: '/ventas/comprobantes', texto: 'Comprobantes', roles: TODOS, fase: 5 },
-      { ruta: '/ventas/nueva', texto: 'Nueva factura o boleta', roles: ['VENDEDOR'], fase: 5 },
-      { ruta: '/ventas/notas', texto: 'Notas de crédito y débito', roles: ['CONTADOR'], fase: 5 },
-      { ruta: '/ventas/cotizaciones', texto: 'Cotizaciones', roles: ['VENDEDOR'], fase: 5 },
+      { ruta: '/ventas/comprobantes', texto: 'Comprobantes', roles: ['VENDEDOR', 'CONTADOR'], pagina: <ComprobantesPage /> },
+      { ruta: '/ventas/nueva', texto: 'Nueva factura o boleta', roles: ['VENDEDOR'], pagina: <NuevaVentaPage /> },
+      { ruta: '/ventas/notas', texto: 'Notas de crédito y débito', roles: ['CONTADOR'], pagina: <NotasPage /> },
+      { ruta: '/ventas/cotizaciones', texto: 'Cotizaciones', roles: ['VENDEDOR'], pagina: <CotizacionesPage /> },
     ],
   },
   {

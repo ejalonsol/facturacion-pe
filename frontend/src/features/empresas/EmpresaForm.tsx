@@ -21,6 +21,8 @@ const esquema = z.object({
   cuentaDetracciones: z.string().trim().regex(/^([0-9-]{1,20})?$/, 'Solo dígitos y guiones, hasta 20').optional(),
   margenVenta: z.coerce.number({ invalid_type_error: 'Indica un porcentaje' }).min(0, 'No puede ser negativo')
     .max(1000, 'Hasta 1000 %').refine((n) => Math.round(n * 100) === n * 100, 'Máximo 2 decimales'),
+  diasEmisionAtrasada: z.coerce.number({ invalid_type_error: 'Indica los días' }).int('Días enteros')
+    .min(0, 'No puede ser negativo').max(30, 'Hasta 30 días'),
   activo: z.boolean(),
 })
 type Datos = z.infer<typeof esquema>
@@ -47,6 +49,7 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
       telefono: empresa?.telefono ?? '',
       cuentaDetracciones: empresa?.cuentaDetracciones ?? '',
       margenVenta: empresa?.margenVenta ?? 40,
+      diasEmisionAtrasada: empresa?.diasEmisionAtrasada ?? 3,
       activo: empresa?.activo ?? true,
     },
   })
@@ -104,6 +107,11 @@ export function EmpresaForm({ empresa, puedeCambiarRucYEstado, onGuardada, onCan
           ayuda="Al comprar, precio de venta = precio de compra con IGV + este %. Ej.: 118 + 40 % = 165,20">
           <Input id="e_margen" type="number" min="0" max="1000" step="0.01" inputMode="decimal" className="tabular-nums"
             {...register('margenVenta')} />
+        </Campo>
+        <Campo etiqueta="Días de emisión atrasada" error={errors.diasEmisionAtrasada?.message} htmlFor="e_dias"
+          ayuda="Cuántos días atrás se admite como fecha de una venta (0: solo la de hoy). SUNAT fija su plazo en la fase 7">
+          <Input id="e_dias" type="number" min="0" max="30" step="1" inputMode="numeric" className="tabular-nums"
+            {...register('diasEmisionAtrasada')} />
         </Campo>
       </div>
       {puedeCambiarRucYEstado && empresa && (

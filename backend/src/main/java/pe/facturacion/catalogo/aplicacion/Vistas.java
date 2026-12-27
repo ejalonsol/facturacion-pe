@@ -28,15 +28,16 @@ public final class Vistas {
     }
 
     /** Fila del listado: sin imágenes, solo el id de la principal para mostrar su miniatura. */
-    /** precioVenta: con IGV; null mientras el producto no tenga compras. */
+    /** precioVenta: con IGV; null mientras el producto no tenga compras. detraccion: catálogo 54, si está sujeto. */
     public record ProductoFila(Long id, String codigo, String descripcion, CategoriaRef categoria, Codigo unidad,
                                Codigo afectacion, BigDecimal precioVenta, boolean controlaStock, boolean activo,
-                               Long imagenPrincipalId) {
+                               Long imagenPrincipalId, Codigo detraccion) {
         static ProductoFila de(Producto p, Long imagenPrincipalId) {
             return new ProductoFila(p.getId(), p.getCodigo(), p.getDescripcion(), refCategoria(p),
                     new Codigo(p.getUnidad().codigo(), p.getUnidad().descripcion()),
                     new Codigo(p.getAfectacion().codigo(), p.getAfectacion().descripcion()),
-                    p.getPrecioVenta(), p.isControlaStock(), p.isActivo(), imagenPrincipalId);
+                    p.getPrecioVenta(), p.isControlaStock(), p.isActivo(), imagenPrincipalId,
+                    p.getDetraccion() == null ? null : new Codigo(p.getDetraccion().codigo(), p.getDetraccion().descripcion()));
         }
     }
 

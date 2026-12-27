@@ -53,14 +53,14 @@ describe('Sidebar', () => {
   it('las opciones pendientes muestran «Próximamente» y no son enlaces', async () => {
     montar('ADMIN')
     await screen.findByRole('heading', { name: 'Hola, Ana' })
-    const ventas = grupo('Ventas')!
-    expect(ventas).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(ventas)
-    expect(ventas).toHaveAttribute('aria-expanded', 'true')
-    const item = menu().getByText('Cotizaciones').parentElement!
+    const tesoreria = grupo('Cobros y pagos')!
+    expect(tesoreria).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(tesoreria)
+    expect(tesoreria).toHaveAttribute('aria-expanded', 'true')
+    const item = menu().getByText('Cobros').parentElement!
     expect(item).toHaveAttribute('aria-disabled', 'true')
     expect(within(item).getByText('Próximamente')).toBeInTheDocument()
-    expect(menu().queryByRole('link', { name: /Cotizaciones/ })).not.toBeInTheDocument()
+    expect(menu().queryByRole('link', { name: /^Cobros/ })).not.toBeInTheDocument()
   })
 
   it('abre el grupo de la pantalla actual, la marca y recuerda los grupos abiertos', async () => {

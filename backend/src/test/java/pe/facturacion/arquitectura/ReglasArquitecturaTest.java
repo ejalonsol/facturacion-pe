@@ -29,7 +29,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 class ReglasArquitecturaTest {
 
     /** Módulos funcionales; common es el núcleo compartido y todos pueden usarlo. */
-    private static final List<String> MODULOS = List.of("auth", "empresa", "usuario", "catalogo", "terceros", "compras", "inventario");
+    private static final List<String> MODULOS = List.of("auth", "empresa", "usuario", "catalogo", "terceros", "compras", "inventario", "ventas");
 
     @ArchTest
     static final ArchRule sinCiclosEntreModulos =

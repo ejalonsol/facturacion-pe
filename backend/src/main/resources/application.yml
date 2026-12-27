@@ -9,6 +9,10 @@ spring:
     url: jdbc:mysql://localhost:3306/facturacion?serverTimezone=America/Lima&useUnicode=true&characterEncoding=utf8
     username: facturacion
     password: ${db.password:}
+    hikari:
+      # READ COMMITTED: tras esperar el bloqueo de una fila de stock, el kardex se lee con lo que confirmó
+      # quien la tenía. Con REPEATABLE READ (el de MySQL) se leería la foto del inicio y se perdería esa salida.
+      transaction-isolation: TRANSACTION_READ_COMMITTED
   jpa:
     open-in-view: false
     hibernate:
@@ -27,6 +31,15 @@ spring:
       # Imágenes de producto de hasta 2 MB; el CSV de importación entra holgado.
       max-file-size: 2MB
       max-request-size: 7MB
+
+  # Correo de comprobantes: el servidor SMTP va en application-local.yml (spring.mail.host, port,
+  # username, password). Sin host, el envío queda pendiente con el aviso de configurarlo.
+
+management:
+  health:
+    # Sin esto, un SMTP caído marcaría la aplicación como caída en /actuator/health.
+    mail:
+      enabled: false
 
 server:
   port: 8080

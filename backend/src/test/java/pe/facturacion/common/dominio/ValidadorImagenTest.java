@@ -1,4 +1,4 @@
-package pe.facturacion.catalogo.dominio;
+package pe.facturacion.common.dominio;
 
 import org.junit.jupiter.api.Test;
 import pe.facturacion.common.error.ReglaNegocioException;

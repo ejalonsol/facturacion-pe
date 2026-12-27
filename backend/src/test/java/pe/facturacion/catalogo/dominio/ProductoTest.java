@@ -1,5 +1,6 @@
 package pe.facturacion.catalogo.dominio;
 
+import pe.facturacion.common.dominio.ImagenValidada;
 import org.junit.jupiter.api.Test;
 import pe.facturacion.common.error.ConflictoException;
 import pe.facturacion.common.error.NoEncontradoException;

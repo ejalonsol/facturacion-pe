@@ -8,7 +8,7 @@ import pe.facturacion.catalogo.aplicacion.Vistas.ProductoDetalle;
 import pe.facturacion.catalogo.dominio.ImagenContenido;
 import pe.facturacion.catalogo.dominio.Producto;
 import pe.facturacion.catalogo.dominio.ProductoImagen;
-import pe.facturacion.catalogo.dominio.ValidadorImagen;
+import pe.facturacion.common.dominio.ValidadorImagen;
 import pe.facturacion.catalogo.infra.ImagenContenidoRepository;
 import pe.facturacion.catalogo.infra.ProductoRepository;
 import pe.facturacion.common.error.NoEncontradoException;

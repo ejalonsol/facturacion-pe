@@ -42,6 +42,10 @@ public class Empresa extends EntidadBase {
     @Column(name = "margen_venta", nullable = false, precision = 6, scale = 2)
     private BigDecimal margenVenta = DatosEmpresa.MARGEN_POR_DEFECTO;
 
+    /** Días hacia atrás que admite la fecha de emisión de una venta. */
+    @Column(name = "dias_emision_atrasada", nullable = false)
+    private int diasEmisionAtrasada = DatosEmpresa.DIAS_EMISION_POR_DEFECTO;
+
     @Column(nullable = false)
     private boolean activo = true;
 
@@ -63,6 +67,7 @@ public class Empresa extends EntidadBase {
         telefono = d.telefono();
         cuentaDetracciones = d.cuentaDetracciones();
         margenVenta = d.margenVenta();
+        diasEmisionAtrasada = d.diasEmisionAtrasada();
     }
 
     public void cambiarRuc(Ruc nuevo) {
@@ -86,5 +91,6 @@ public class Empresa extends EntidadBase {
     public String getTelefono() { return telefono; }
     public String getCuentaDetracciones() { return cuentaDetracciones; }
     public BigDecimal getMargenVenta() { return margenVenta; }
+    public int getDiasEmisionAtrasada() { return diasEmisionAtrasada; }
     public boolean isActivo() { return activo; }
 }

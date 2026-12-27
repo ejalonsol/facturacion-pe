@@ -3,8 +3,12 @@
  * El servidor recalcula todo: esto solo es la vista previa.
  */
 
-/** Redondeo a céntimos, mitad hacia arriba (como RoundingMode.HALF_UP para importes positivos). */
-export const redondear2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100
+/**
+ * Redondeo a céntimos, mitad hacia arriba (como RoundingMode.HALF_UP para importes positivos).
+ * Antes de redondear se quita el error de la coma flotante: 3 × 1,255 da 3,7649999… y debe dar 3,77,
+ * como en el servidor, que calcula en decimal exacto.
+ */
+export const redondear2 = (n: number) => Math.round(Number((n * 100).toPrecision(15))) / 100
 
 export const AFECTACION_GRAVADA = '10'
 

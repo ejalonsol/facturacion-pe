@@ -13,6 +13,8 @@ export interface EmpresaEntrada {
   cuentaDetracciones?: string
   /** Sin valor, el backend usa 40 %. */
   margenVenta?: number
+  /** Sin valor, 3 días. */
+  diasEmisionAtrasada?: number
   activo: boolean
   version?: number
 }
@@ -26,3 +28,17 @@ export const crearEmpresa = (d: EmpresaEntrada) => api<Empresa>('/empresas', { m
 
 export const actualizarEmpresa = (id: number, d: EmpresaEntrada) =>
   api<Empresa>(`/empresas/${id}`, { method: 'PUT', body: d })
+
+const conLogo = (archivo: Blob, nombre: string) => {
+  const f = new FormData()
+  f.append('archivo', archivo, nombre)
+  return f
+}
+
+export const subirLogo = (id: number, archivo: Blob, nombre: string) =>
+  api<void>(`/empresas/${id}/logo`, { method: 'PUT', archivo: conLogo(archivo, nombre) })
+
+/** El logo pide el token: se descarga como blob para mostrarlo. */
+export const descargarLogo = (id: number) => api<Blob>(`/empresas/${id}/logo`, { respuesta: 'blob' })
+
+export const quitarLogo = (id: number) => api<void>(`/empresas/${id}/logo`, { method: 'DELETE' })

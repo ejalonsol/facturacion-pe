@@ -5,7 +5,7 @@ Aplicación web **local** (se usa en el navegador de la misma PC donde corre), o
 
 El proyecto debe aplicar de forma verificable **SOLID, YAGNI, KISS y DRY**, usar **patrones solo donde resuelven un problema concreto** y **evitar antipatrones**. Cada producto puede tener **hasta 3 imágenes en la base de datos (opcionales)** y pertenecer a **una categoría**.
 
-**Estado:** fases 1 a 4 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó la instalación local en la PC (`deploy/`). La fase 3 trajo el sidebar con tema claro/oscuro y los maestros. La fase 4 trajo compras e inventario valorizado (va antes que ventas porque cada compra fija el precio de venta). Siguiente: fase 5, ventas.
+**Estado:** fases 1 a 5 hechas (https://github.com/ejalonsol/facturacion-pe). La fase 2 corrigió las desviaciones de la fase 1 y dejó la instalación local en la PC (`deploy/`). La fase 3 trajo el sidebar con tema claro/oscuro y los maestros. La fase 4 trajo compras e inventario valorizado (va antes que ventas porque cada compra fija el precio de venta). La fase 5 trajo ventas: cotizaciones, facturas, boletas, notas, PDF y correo. Siguiente: fase 6, cobros, pagos e informes.
 
 ## Stack
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS (temas claro y oscuro con tokens en variables CSS), TanStack Query, React Router, React Hook Form y Zod.
@@ -59,7 +59,7 @@ web (controladores + DTO)  →  aplicacion (casos de uso, políticas)  →  domi
 | Strategy | Afectación del IGV | Variantes de cálculo sin `if` encadenados |
 | Ports & Adapters | PDF, correo y OSE/PSE | Cambiar de proveedor sin tocar el dominio |
 | Observer (eventos de Spring) | `ComprobanteEmitido`, `ComprobanteAnulado`, `NotaCreditoEmitida`, `CompraRegistrada` → inventario y tesorería | Ventas no depende de inventario. Se usa `@EventListener` normal: es síncrono, va en la misma transacción y propaga el error a quien publicó el evento |
-| Factory method | `Comprobante.desdeCotizacion(...)`, `NotaCredito.para(comprobante, motivo)` | La creación válida queda dentro del agregado |
+| Factory method | `ComprobanteVenta.emitir(...)`, `ComprobanteVenta.notaCredito(origen, saldo, motivo, ...)`, `notaDebito(...)`, `Cotizacion.crear(...)` | La creación válida queda dentro del agregado |
 | Policy | Autorización por módulo | Saca los permisos de los servicios |
 
 ### YAGNI: fuera de alcance hasta que haga falta
@@ -164,7 +164,8 @@ facturacion-pe/
 
 ### Tablas
 - **Seguridad (hecho):** `usuario`, `empresa`, `usuario_empresa`, `refresh_token`.
-- **Empresa:** RUC, razón social, dirección fiscal, ubigeo, logo, cuenta de detracciones del Banco de la Nación y `margen_venta` (porcentaje para el precio de venta, 40 % por defecto).
+- **Empresa:** RUC, razón social, dirección fiscal, ubigeo, logo, cuenta de detracciones del Banco de la Nación, `margen_venta` (porcentaje para el precio de venta, 40 % por defecto) y `dias_emision_atrasada` (3 por defecto, de 0 a 30).
+  - `empresa_logo`: JPEG o PNG de hasta 2 MB, para los PDF.
   - `serie`: tipo de comprobante, serie (F001/B001/FC01…) y correlativo actual.
   - `tipo_cambio`: fecha, compra y venta; se ingresa a mano.
 - **Catálogo:**
@@ -183,15 +184,16 @@ facturacion-pe/
 - **Terceros:** `cliente` y `proveedor`, con tipo y número de documento (catálogo 06: RUC, DNI, CE o pasaporte), dirección y email.
 - **Almacenes:** `almacen`.
 - **Ventas:**
-  - `cotizacion`.
+  - `cotizacion` y sus líneas: validez de hasta 90 días; VIGENTE, FACTURADA o ANULADA (vencida se calcula con la fecha).
   - `comprobante_venta`:
     - Tipo (01, 03, 07 u 08), serie y correlativo, fecha de emisión.
     - Moneda PEN/USD y tipo de cambio; contado, o crédito con cuotas.
-    - Estado: BORRADOR, EMITIDO o ANULADO.
-    - Motivo (catálogo 09) y comprobante de referencia, en las notas.
-    - Datos de detracción (porcentaje, monto y cuenta).
-    - Estado SUNAT, que se usa en la fase 7.
-  - `comprobante_venta_linea`.
+    - Estado: EMITIDO o ANULADO. **Sin borradores:** la cotización hace de borrador, y así el número (`NOT NULL`, único por serie) solo existe en comprobantes emitidos.
+    - Copia del cliente (documento, nombre, dirección, correo) al emitir: cambiar el maestro no altera lo emitido.
+    - Motivo (catálogo 09 o 10), sustento y comprobante de referencia, en las notas.
+    - Datos de detracción (código, porcentaje, monto y cuenta) y `monto_neto` (lo que paga el cliente).
+    - Estado SUNAT: se añade en la fase 7.
+  - `comprobante_venta_linea` (con `linea_origen` en las notas) y `comprobante_venta_cuota`.
   - `envio_correo`: comprobante, destinatario, estado, intentos y último error.
 - **Compras:** `comprobante_compra` y sus líneas.
 - **Inventario:**
@@ -211,32 +213,41 @@ facturacion-pe/
 ## Reglas de negocio
 
 ### Comprobantes
-- **IGV 18 %**, configurable por empresa, calculado por línea con la estrategia de su afectación.
+- **IGV 18 %**, calculado por línea con la estrategia de su afectación. Hoy es una sola tasa (`Igv.TASA`) para compras y ventas; `ReglaGravada` recibe la tasa, así que hacerla configurable por empresa no toca el cálculo. Se hará cuando una empresa lo necesite (YAGNI).
 - **Redondeo, compatible con SUNAT y fijado desde la fase 5:**
-  - El valor unitario se calcula a partir del precio con IGV, con 10 decimales.
-  - Por cada línea: `valor_venta = round2(cantidad × valor_unitario)` e `igv = round2(valor_venta × tasa)`.
+  - El valor unitario se calcula a partir del precio con IGV, con 10 decimales: `valor_unitario = precio ÷ (1 + tasa)`.
+  - Por cada línea: `importe = round2(cantidad × precio)`, `valor_venta = round2(cantidad × valor_unitario)` e `igv = importe − valor_venta`.
+  - **Decisión de la fase 5:** el IGV es la diferencia, no `round2(valor_venta × tasa)`. Así el cliente paga exactamente el precio con IGV que ve, y la diferencia con `valor_venta × tasa` queda dentro de la tolerancia de ±1 sol de SUNAT. Ejemplo: 3 líneas de S/ 0,10 dan 0,08 + 0,02 cada una y suman 0,24 + 0,06 = 0,30.
   - Los totales son la suma de las líneas ya redondeadas, nunca un recálculo sobre el total.
   - Todo con `RoundingMode.HALF_UP`.
 - **Cliente según el comprobante:**
   - Una factura exige un cliente con RUC válido.
   - Una boleta de más de S/ 700 (o su equivalente en USD) exige un documento de identidad del cliente.
   - Por debajo de ese importe, la boleta admite "cliente varios".
-- **Correlativo** por serie, asignado al emitir con `SELECT ... FOR UPDATE`.
+- **Correlativo** por serie, asignado al emitir con `SELECT ... FOR UPDATE` sobre la serie, en la misma transacción que la salida de stock: si la emisión falla, el número no se consume.
 - **Fecha de emisión:**
-  - No puede ser futura ni anterior al plazo permitido (configurable).
+  - No puede ser futura ni anterior a `dias_emision_atrasada` de la empresa (3 por defecto).
   - El plazo vigente de SUNAT se revisa y se fija en la fase 7.
 - **Comprobante emitido:**
   - No se edita; se corrige con una nota de crédito o de débito.
   - "Anular" es distinto antes y después de la fase 7:
     - Antes de la fase 7 se permite anular internamente, con motivo y auditoría.
     - Desde la fase 7 se hace con una comunicación de baja o una nota de crédito, según SUNAT.
-- **Notas de crédito (catálogo 09):**
-  - Los motivos 01 (anulación de la operación), 06 (devolución total) y 07 (devolución por ítem) reingresan stock al costo de la salida original.
-  - Los demás motivos (descuentos, corrección de la descripción, etc.) solo ajustan importes y saldo.
+- **Notas de crédito (catálogo 09):** motivos 01, 02, 04, 05, 06, 07, 09 y 10, cada uno con su alcance:
+  - **Total** (01 anulación, 02 error en el RUC, 06 devolución total): copia todas las líneas; se rechaza si el comprobante ya tiene notas de crédito.
+  - **Por ítem** (07): cantidades de las líneas originales, hasta lo que queda por devolver, al precio del comprobante.
+  - **Por importe** (descuentos, corrección, otros): sobre una línea original o un concepto libre cuya afectación exista en el comprobante.
+  - Ninguna nota de crédito pasa de lo que queda por acreditar (total menos las notas vigentes).
+  - 01, 06 y 07 reingresan stock al costo con que salió la venta original (promedio de sus salidas); los demás solo ajustan importes y saldo.
+- **Notas de débito (catálogo 10):** 01 intereses, 02 aumento de valor y 03 penalidades; por importe, sin efecto en el stock.
+- **Notas en general:** la serie empieza por la misma letra que el comprobante (F o B); la fecha no es anterior a la del comprobante; una nota no modifica otra nota; un comprobante anulado no admite notas.
+- **Anulación interna:** se rechaza si el comprobante tiene notas vigentes (se anulan primero); retira sus movimientos de inventario y recalcula desde su fecha.
 - **Detracción (SPOT):**
-  - Aplica si un producto o servicio sujeto (catálogo 54) supera el umbral vigente.
-  - Calcula el monto y muestra en el PDF la leyenda obligatoria y la cuenta del Banco de la Nación.
-  - El saldo a cobrar al cliente descuenta la detracción.
+  - Solo en facturas, con un único código del catálogo 54 por comprobante.
+  - Aplica si el total en soles supera el umbral del código (S/ 700; S/ 400 en transporte de carga, 027).
+  - Monto = total en soles × porcentaje, redondeado a soles sin céntimos; exige la cuenta de detracciones de la empresa.
+  - El PDF muestra la leyenda obligatoria y la cuenta del Banco de la Nación.
+  - El neto a cobrar es el total menos la detracción (convertida a la moneda del comprobante); las cuotas deben sumar ese neto.
 
 ### Precio de venta
 - **No se escribe en el maestro de productos.** Lo fija cada compra.
@@ -254,7 +265,7 @@ facturacion-pe/
   - Entrada: `nuevo_costo = (stock·costo + cantidad·costo_unitario) / (stock + cantidad)`.
   - Salida: al costo promedio vigente.
   - Cada movimiento guarda el saldo resultante.
-  - Bloqueo de fila en `stock` para evitar carreras entre usuarios.
+  - Bloqueo de fila en `stock` para evitar carreras entre usuarios: se bloquean todas las filas afectadas, en orden fijo, **antes** de leer saldos, y la conexión usa `READ COMMITTED`. Con el `REPEATABLE READ` de MySQL, quien esperaba el bloqueo leía la foto del inicio de su transacción y perdía la salida de quien lo tenía (lo detectó la prueba de dos emisiones simultáneas de la fase 5).
 - **Movimientos con fecha anterior:** recalculan los posteriores del mismo producto y almacén, solo dentro de un **período abierto**.
 - **Cierre mensual:**
   - Un ADMIN o CONTADOR cierra el mes.
@@ -289,7 +300,8 @@ facturacion-pe/
 - Un código que ya existe se actualiza solo si el usuario lo elige.
 
 ### Correo
-- Se envía **después del commit**, de forma asíncrona, y se registra en `envio_correo`.
+- Se envía **después del commit**, de forma asíncrona (`@TransactionalEventListener` y un ejecutor que propaga el usuario y la empresa), con el PDF adjunto, y se registra en `envio_correo`.
+- El servidor de correo va en `spring.mail` de `application-local.yml`; sin él, el envío queda pendiente con el error y el PDF se descarga igual.
 - Si falla, queda como pendiente con el error, y el usuario puede reenviarlo.
 
 ## Permisos por rol
@@ -338,13 +350,15 @@ Las estimaciones son para una persona a tiempo completo.
    - Stock por almacén.
    - Kardex valorizado (formato 13.1) y valorización a una fecha.
    - Cierre mensual.
-5. **Ventas (~4 semanas):**
-   - Cotizaciones, facturas y boletas, notas de crédito y débito con motivos.
+5. **Ventas, hecha:**
+   - Cotizaciones (convertibles en factura o boleta), facturas y boletas, notas de crédito y débito con motivos.
    - Solo se venden productos con precio (con al menos una compra).
-   - IGV con Strategy, redondeo SUNAT y detracciones.
-   - PDF con logo (`GeneradorPdf` con OpenPDF).
+   - IGV con Strategy, redondeo SUNAT, detracciones y venta al crédito con cuotas.
+   - PDF con logo (`GeneradorPdf` con OpenPDF) y monto en letras.
    - Correo después del commit (`EnviadorCorreo`) con reenvío.
    - Anulación interna.
+   - Logo y días de emisión atrasada en Mi empresa.
+   - Corregido el bloqueo del motor de inventario (ver Inventario).
 6. **Cobros, pagos e informes (~2 semanas):**
    - Cuentas por cobrar y pagar, con antigüedad de saldos.
    - Cobros y pagos parciales.

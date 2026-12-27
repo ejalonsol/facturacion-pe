@@ -15,6 +15,7 @@ import pe.facturacion.common.seguridad.ContextoUsuario;
 import pe.facturacion.empresa.dominio.DatosEmpresa;
 import pe.facturacion.empresa.dominio.Empresa;
 import pe.facturacion.empresa.infra.EmpresaRepository;
+import pe.facturacion.empresa.infra.LogoEmpresaRepository;
 
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,7 @@ class EmpresaServiceTest {
     private static final String OTRO_RUC = "20100070970";
 
     @Mock EmpresaRepository repo;
+    @Mock LogoEmpresaRepository logos;
     @Mock ContextoUsuario contexto;
     EmpresaService service;
 
@@ -48,7 +50,7 @@ class EmpresaServiceTest {
     }
 
     private static DatosEmpresa datos(String razon) {
-        return new DatosEmpresa(razon, null, null, null, null, null, null, null);
+        return new DatosEmpresa(razon, null, null, null, null, null, null, null, null);
     }
 
     private Empresa empresa10() {
@@ -146,7 +148,7 @@ class EmpresaServiceTest {
 
     @Test
     void consultasParaOtrosModulos() {
-        ConsultaEmpresas consultas = new ConsultaEmpresas(repo);
+        ConsultaEmpresas consultas = new ConsultaEmpresas(repo, logos);
         Empresa activa = conId(Empresa.registrar(Ruc.de(RUC), datos("Andina")), 10L);
         Empresa inactiva = conId(Empresa.registrar(Ruc.de(OTRO_RUC), datos("Bodega")), 11L);
         inactiva.desactivar();
@@ -162,5 +164,16 @@ class EmpresaServiceTest {
         assertThat(consultas.activas()).extracting(EmpresaResumen::id).containsExactly(10L);
         assertThat(consultas.estaActiva(11L)).isFalse();
         assertThat(consultas.existe(10L)).isTrue();
+
+        // Para ventas: datos del emisor y logo del PDF
+        when(repo.findById(10L)).thenReturn(Optional.of(activa));
+        assertThat(consultas.emisor(10L).ruc()).isEqualTo(RUC);
+        assertThat(consultas.emisor(10L).diasEmisionAtrasada()).isEqualTo(DatosEmpresa.DIAS_EMISION_POR_DEFECTO);
+        when(repo.findById(12L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> consultas.emisor(12L)).isInstanceOf(NoEncontradoException.class);
+        when(logos.findById(10L)).thenReturn(Optional.empty());
+        assertThat(consultas.logo(10L)).isEmpty();
+        when(logos.existsById(10L)).thenReturn(false);
+        assertThat(consultas.tieneLogo(10L)).isFalse();
     }
 }

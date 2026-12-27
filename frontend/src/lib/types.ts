@@ -52,6 +52,9 @@ export interface Empresa {
   cuentaDetracciones: string | null
   /** Porcentaje sobre el precio de compra con IGV para proponer el precio de venta. */
   margenVenta: number
+  /** Días hacia atrás que se admite como fecha de emisión de una venta (0 a 30). */
+  diasEmisionAtrasada: number
+  tieneLogo: boolean
   activo: boolean
   creadoEn: string
   version: number
@@ -113,6 +116,8 @@ export interface ProductoFila {
   controlaStock: boolean
   activo: boolean
   imagenPrincipalId: number | null
+  /** Catálogo 54, si el producto o servicio está sujeto a detracción. */
+  detraccion: Opcion | null
 }
 
 export interface Producto {
@@ -366,4 +371,192 @@ export interface EstadoPeriodos {
   cerradoHasta: string | null
   siguienteACerrar: string
   historial: { mes: string; cerrado: boolean; cerradoEn: string | null; reabiertoEn: string | null }[]
+}
+
+// --- Ventas ----------------------------------------------------------------------------
+
+/** Catálogo 01: '01' factura, '03' boleta, '07' nota de crédito, '08' nota de débito. */
+export type TipoVenta = '01' | '03' | '07' | '08'
+
+export interface SerieVenta {
+  tipoComprobante: TipoVenta
+  serie: string
+  /** El número que tomará el siguiente comprobante (se asigna al emitir). */
+  siguiente: number
+}
+
+export interface MotivoCredito extends Opcion {
+  /** TOTAL: copia todo el comprobante; ITEM: devuelve líneas; IMPORTE: ajusta importes. */
+  alcance: 'TOTAL' | 'ITEM' | 'IMPORTE'
+  devuelveStock: boolean
+}
+
+export interface TasaDetraccion extends Opcion {
+  porcentaje: number
+  /** En soles: aplica cuando el total lo supera. */
+  umbral: number
+}
+
+export interface ParametrosVenta {
+  tasaIgv: number
+  umbralBoletaSinDocumento: number
+  diasEmisionAtrasada: number
+  hoy: string
+  series: SerieVenta[]
+  correoConfigurado: boolean
+  cuentaDetracciones: boolean
+  monedas: Opcion[]
+  afectaciones: Opcion[]
+  motivosCredito: MotivoCredito[]
+  motivosDebito: Opcion[]
+  detracciones: TasaDetraccion[]
+}
+
+export interface ClienteVenta {
+  id: number | null
+  tipoDocumento: string | null
+  tipoDocumentoDescripcion: string | null
+  documento: string | null
+  nombre: string
+  direccion: string | null
+  email: string | null
+}
+
+export interface TotalesVenta {
+  opGravadas: number
+  opExoneradas: number
+  opInafectas: number
+  opExportacion: number
+  igv: number
+  total: number
+}
+
+export interface LineaVenta {
+  numero: number
+  lineaOrigen: number | null
+  productoId: number | null
+  codigo: string | null
+  descripcion: string
+  unidad: string
+  afectacion: string
+  cantidad: number
+  precioUnitario: number
+  valorUnitario: number
+  valorVenta: number
+  igv: number
+  importe: number
+}
+
+export interface ComprobanteVentaFila {
+  id: number
+  tipoComprobante: TipoVenta
+  tipoDescripcion: string
+  serie: string
+  numero: number
+  referencia: string
+  fechaEmision: string
+  clienteDocumento: string | null
+  clienteNombre: string
+  moneda: string
+  total: number
+  montoNeto: number
+  estado: 'EMITIDO' | 'ANULADO'
+  esNota: boolean
+  referenciaId: number | null
+  motivo: string | null
+}
+
+export interface ComprobanteVenta {
+  id: number
+  tipoComprobante: TipoVenta
+  tipoDescripcion: string
+  serie: string
+  numero: number
+  referencia: string
+  fechaEmision: string
+  cliente: ClienteVenta
+  moneda: string
+  tipoCambio: number
+  almacenId: number | null
+  formaPago: 'CONTADO' | 'CREDITO'
+  totales: TotalesVenta
+  detraccion: { codigo: string; descripcion: string; porcentaje: number; monto: number; cuenta: string } | null
+  /** Lo que paga el cliente: el total menos la detracción. */
+  montoNeto: number
+  lineas: LineaVenta[]
+  cuotas: { numero: number; monto: number; fechaVencimiento: string }[]
+  /** En una nota, el comprobante que modifica. */
+  documentoModificado: ComprobanteVentaFila | null
+  motivo: string | null
+  sustento: string | null
+  /** En una factura o boleta, sus notas. */
+  notas: ComprobanteVentaFila[]
+  cotizacionId: number | null
+  observacion: string | null
+  estado: 'EMITIDO' | 'ANULADO'
+  motivoAnulacion: string | null
+  anuladoEn: string | null
+  creadoEn: string
+  version: number
+}
+
+export interface EnvioCorreo {
+  id: number
+  destinatario: string
+  estado: 'PENDIENTE' | 'ENVIADO'
+  intentos: number
+  ultimoError: string | null
+  enviadoEn: string | null
+  creadoEn: string
+}
+
+/** Lo que aún admite notas de crédito un comprobante. */
+export interface DisponibleNota {
+  comprobante: ComprobanteVentaFila
+  total: number
+  acreditado: number
+  porAcreditar: number
+  lineas: {
+    numero: number
+    codigo: string | null
+    descripcion: string
+    unidad: string
+    afectacion: string
+    cantidad: number
+    devuelto: number
+    porDevolver: number
+    precioUnitario: number
+    controlaStock: boolean
+  }[]
+}
+
+export type EstadoCotizacion = 'VIGENTE' | 'FACTURADA' | 'ANULADA' | 'VENCIDA'
+
+export interface CotizacionFila {
+  id: number
+  referencia: string
+  fecha: string
+  validaHasta: string
+  clienteDocumento: string | null
+  clienteNombre: string
+  moneda: string
+  total: number
+  estado: EstadoCotizacion
+  comprobanteId: number | null
+}
+
+export interface Cotizacion {
+  id: number
+  referencia: string
+  fecha: string
+  validaHasta: string
+  cliente: ClienteVenta
+  moneda: string
+  totales: TotalesVenta
+  lineas: LineaVenta[]
+  observacion: string | null
+  estado: EstadoCotizacion
+  comprobanteId: number | null
+  creadoEn: string
+  version: number
 }

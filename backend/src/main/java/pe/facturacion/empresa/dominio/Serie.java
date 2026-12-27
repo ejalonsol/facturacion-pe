@@ -45,6 +45,14 @@ public class Serie extends EntidadDeEmpresa {
         return r;
     }
 
+    /** Al emitir: el siguiente número de la serie. Quien llama tiene la fila bloqueada. */
+    public int siguienteCorrelativo() {
+        if (!activo) throw new ReglaNegocioException("La serie " + serie + " está inactiva");
+        if (correlativo >= 99_999_999L) throw new ReglaNegocioException("La serie " + serie + " llegó a su último número");
+        correlativo++;
+        return (int) correlativo;
+    }
+
     public void activar() { activo = true; }
     public void desactivar() { activo = false; }
 

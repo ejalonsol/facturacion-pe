@@ -4,6 +4,8 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -31,21 +33,27 @@ public final class EmpresaDtos {
             @DecimalMin(value = "0", message = "El margen no puede ser negativo")
             @DecimalMax(value = "1000", message = "El margen va hasta 1000 %")
             @Digits(integer = 4, fraction = 2, message = "Máximo 2 decimales") BigDecimal margenVenta,
+            @Min(value = 0, message = "Los días van de 0 a 30") @Max(value = 30, message = "Los días van de 0 a 30")
+            Integer diasEmisionAtrasada,
             Boolean activo,
             Long version) {
 
         DatosEmpresa datos() {
-            return new DatosEmpresa(razonSocial, nombreComercial, direccion, ubigeo, email, telefono, cuentaDetracciones, margenVenta);
+            return new DatosEmpresa(razonSocial, nombreComercial, direccion, ubigeo, email, telefono, cuentaDetracciones, margenVenta,
+                    diasEmisionAtrasada);
         }
     }
 
+    /** tieneLogo: si la empresa subió un logo para el PDF de sus comprobantes. */
     public record EmpresaDto(Long id, String ruc, String razonSocial, String nombreComercial, String direccion,
-                             String ubigeo, String email, String telefono, String cuentaDetracciones, BigDecimal margenVenta, boolean activo,
+                             String ubigeo, String email, String telefono, String cuentaDetracciones, BigDecimal margenVenta,
+                             int diasEmisionAtrasada, boolean tieneLogo, boolean activo,
                              LocalDateTime creadoEn, long version) {
 
-        static EmpresaDto of(Empresa e) {
+        static EmpresaDto of(Empresa e, boolean tieneLogo) {
             return new EmpresaDto(e.getId(), e.getRuc().numero(), e.getRazonSocial(), e.getNombreComercial(),
-                    e.getDireccion(), e.getUbigeo(), e.getEmail(), e.getTelefono(), e.getCuentaDetracciones(), e.getMargenVenta(), e.isActivo(), e.getCreadoEn(),
+                    e.getDireccion(), e.getUbigeo(), e.getEmail(), e.getTelefono(), e.getCuentaDetracciones(), e.getMargenVenta(),
+                    e.getDiasEmisionAtrasada(), tieneLogo, e.isActivo(), e.getCreadoEn(),
                     e.getVersion());
         }
     }

@@ -9,3 +9,17 @@ app:
   bootstrap:
     admin-email: admin@local.pe
     admin-password: CAMBIA_AQUI   # se pedirá cambiarla en el primer inicio de sesión
+#  correo:
+#    remitente: ventas@tuempresa.pe   # opcional: si falta, se usa spring.mail.username
+
+# Correo de los comprobantes (opcional). Sin esto, el PDF se descarga igual y el envío queda pendiente.
+# Ejemplo con Gmail: usa una "contraseña de aplicación", no la de tu cuenta.
+#spring:
+#  mail:
+#    host: smtp.gmail.com
+#    port: 587
+#    username: ventas@tuempresa.pe
+#    password: CAMBIA_AQUI
+#    properties:
+#      mail.smtp.auth: true
+#      mail.smtp.starttls.enable: true

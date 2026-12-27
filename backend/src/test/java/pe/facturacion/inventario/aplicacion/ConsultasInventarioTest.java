@@ -66,7 +66,7 @@ class ConsultasInventarioTest {
         when(almacenes.findById(1L)).thenReturn(Optional.of(pri));
         when(almacenes.findAllById(any())).thenReturn(List.of(pri));
         when(catalogo.resumenes(anyCollection())).thenReturn(Map.of(9L, new ProductoResumen(9L, "GAS-500", "Gaseosa", "NIU",
-                AfectacionIgv.GRAVADO, true, new BigDecimal("12"), null, true)));
+                AfectacionIgv.GRAVADO, true, new BigDecimal("12"), null, true, null)));
         compra = conId(Movimiento.entrada(9L, 1L, D1, OperacionInventario.COMPRA, new BigDecimal("10"), new BigDecimal("5"),
                 OrigenMovimiento.COMPRA, 1L, "01 F001-00000001"), 1L);
         merma = conId(Movimiento.salida(9L, 1L, D2, OperacionInventario.MERMAS, new BigDecimal("4"), OrigenMovimiento.AJUSTE, 2L, "AJ-000002"), 2L);
