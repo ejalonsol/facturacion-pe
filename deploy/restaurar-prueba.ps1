@@ -1,4 +1,4 @@
-# Prueba mensual de que el ultimo respaldo se puede restaurar.
+# Prueba mensual de que el ultimo respaldo se puede restaurar (la lanza iniciar.ps1 una vez al mes).
 # Lo restaura en el esquema "facturacion_restore" (nunca toca "facturacion") y compara
 # el numero de filas de cada tabla con la base real. Deja el resultado en logs\restauracion.log.
 param(

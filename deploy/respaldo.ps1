@@ -1,5 +1,5 @@
 # Respaldo diario de la base "facturacion" con mysqldump. Conserva los ultimos 30 dias.
-# Lo ejecuta la tarea programada "Facturacion - respaldo diario" que crea instalar.ps1.
+# Lo ejecuta iniciar.ps1 la primera vez que se abre la aplicacion cada dia.
 param(
     [string]$Instalacion = 'C:\facturacion',
     [int]$Dias = 30
