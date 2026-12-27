@@ -5,6 +5,7 @@ import { Aviso, Etiqueta } from '../../components/ui'
 
 const FASES = [
   { n: 'Base', d: 'Usuarios, empresas y roles', hecho: true },
+  { n: 'Corrección técnica e instalación', d: 'Arquitectura verificada y aplicación local en la PC', hecho: true },
   { n: 'Maestros', d: 'Clientes, proveedores, productos, almacenes y series', hecho: true },
   { n: 'Compras e inventario', d: 'Fijan el precio de venta; kardex valorizado a costo promedio', hecho: true },
   { n: 'Ventas', d: 'Facturas, boletas, notas, PDF y envío por email' },

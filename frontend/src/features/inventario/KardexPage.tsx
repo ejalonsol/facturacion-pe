@@ -25,7 +25,7 @@ export function KardexPage() {
         <Encabezado titulo="Kardex"
           descripcion="Registro de inventario permanente valorizado (formato 13.1), a costo promedio ponderado."
           accion={k ? <button type="button" className="btn-sec" onClick={() => window.print()}>Imprimir</button> : undefined} />
-        <div className="tarjeta mb-6 grid gap-4 p-4 md:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div className="tarjeta mb-6 grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
           <Campo etiqueta="Producto" htmlFor="k_prod">
             <BuscadorRemoto<ProductoFila> id="k_prod" clave="productos-stock" buscar={buscarConStock} valor={producto}
               onElegir={setProducto} texto={(p) => `${p.codigo} · ${p.descripcion}`} placeholder="Código o descripción" autoFocus />

@@ -79,7 +79,8 @@
   .btn-ghost { @apply btn text-tenue hover:bg-panel-2 hover:text-texto; }
   .tarjeta { @apply rounded-lg border border-borde bg-panel shadow-panel; }
   .casilla { @apply h-5 w-5 rounded border-borde bg-panel-2 accent-marca; }
-  .tabla { @apply w-full border-collapse text-left text-sm; }
+  /* relative: el texto solo para lectores (sr-only) de una celda no debe desbordar la página */
+  .tabla { @apply relative w-full border-collapse text-left text-sm; }
   .tabla thead { @apply bg-panel-2 text-xs text-tenue; }
   .tabla th { @apply px-4 py-3 font-medium; }
   .tabla td { @apply px-4 py-3 align-middle; }
